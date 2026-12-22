@@ -19,6 +19,7 @@ const to = (st) => { const B = G.S.B; B.st = st; B.t = 0; };
 export const bossOpen = () => { const { S } = G, B = S.B; return !!B && (B.st === 'stalk' || B.st === 'stun') && boss.p.distanceTo(S.pos) < T.bossReach; };
 
 function breakGuard() { const S = G.S, B = S.B; to('stun'); B.post = 100; S.ts = .25; S.flash = .3; S.arm = Math.min(T.arm + S.perk.arm, S.arm + 3); fx.breakPosture(); pop('Guard broken', 1); parts.burst(boss.p, 26, 34, 2.4, .8, 4, V(0, 4, -S.fz)); }
+export function bossInk(n) { const S = G.S, B = S.B; if (!B || B.st === 'dead' || B.st === 'enter') return; B.flinch = 1; if (B.st === 'stun') return; B.hp -= n * .28; B.post = Math.min(99, B.post + n * 1.5); parts.burst(boss.p, 50, 34, 3, 1.3, 1, V(0, 5, -S.fz * .9), 4); fx.screech(); if (B.hp <= 0) { B.hp = 0; breakGuard(); } else if (B.st === 'strike' || B.st === 'gust') { S.band.on = 0; to('stalk'); B.next = 3; } }
 export function bossDeflect(q) { const B = G.S.B; B.flinch = 1; B.post += T.bossPosture * [.25, .5, .75][q]; if (B.post >= 100) breakGuard(); }
 export function bossCut(dir, q, blocked) {
   const S = G.S, B = S.B; if (!B || B.st === 'dead') return; const p = boss.p;

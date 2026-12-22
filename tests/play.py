@@ -13,5 +13,5 @@ if __name__=='__main__':
         for a in [[0,0,0]]*3+[[1,.02,.03]]*2+[[1,.08,.05]]*3+[[1,.2,.08]]*2: 
             d=pg.evaluate(JS,a)
             if isinstance(d,str): print(d); continue
-            s=d['stats']; print({'mash':'masher',.03:'sharp',.05:'average',.08:'loose'}.get(a[2] or 'mash'),{k:d[k] for k in('over','final','time','airPct','hp','score','life','wipes','stageAt')},{k:s[k] for k in('notes','perfects','flow','phrases','deflects','air','smashed','boats','shrines')}, 'jumps',[j[0] for j in d['jumps']][:9])
+            s=d['stats']; print({'mash':'masher',.03:'sharp',.05:'average',.08:'loose'}.get(a[2] or 'mash'),{k:d[k] for k in('over','final','time','airPct','hp','score','life','wipes','stageAt')},{k:s[k] for k in('notes','perfects','flow','phrases','deflects','air','smashed','boats','shrines','inks','inkBest')}, 'jumps',[j[0] for j in d['jumps']][:9])
         b.close()

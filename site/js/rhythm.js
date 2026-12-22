@@ -13,6 +13,7 @@ import { fx, beatNow, tempo } from './audio.js';
 import { ui } from './hud.js';
 import { rumble } from './input.js';
 import { burst } from './marks.js';
+import { fill } from './ink.js';
 
 // ---------- the clock ----------
 export const beat = { pos: 0, spb: .577 }; // position in quarter notes, as the player hears it
@@ -31,9 +32,9 @@ export const untilBeat = min => (Math.ceil(beat.pos + min / beat.spb) - beat.pos
 const windows = () => { const S = G.S, k = DEFLECT[opt.deflect] * S.perk.window * (S.stats.notes < 5 ? 1.35 : 1); return { perfect: .055 * k, good: .11 * k, clip: Math.min(.2, .165 * k) }; };
 const LIFT = [6, 5, 3, 1, -1, -3, -4, -6]; // the first cuts throw you up, the last ones let you down
 export function startPhrase() { const S = G.S; S.ph = { notes: [], next: Math.ceil(beat.pos + .7 / beat.spb), pat: [], hits: 0, perfect: 0, miss: 0 }; for (const b of birds) if (b.alive && (b.st === 'tell' || b.st === 'dive')) { b.st = 'fly'; b.home = { x: b.p.x, y: b.p.y + 12, rz: 40 }; } feed(); }
-export function endPhrase() {
+export function endPhrase(quiet) {
   const S = G.S, p = S.ph; if (!p) return; S.ph = null; for (const n of p.notes) release(n);
-  if (p.hits >= 5 && !p.miss) { const all = p.perfect === p.hits; points(all ? 2500 : 900, all ? 'Perfect phrase' : 'Full phrase', ''); if (all) { S.stats.phrases++; heal(); } }
+  if (!quiet && p.hits >= 5 && !p.miss) { const all = p.perfect === p.hits; points(all ? 2500 : 900, all ? 'Perfect phrase' : 'Full phrase', ''); if (all) { S.stats.phrases++; heal(); } }
 }
 function release(n) { const b = n.b; if (!n.boss && b.st === 'note') { b.st = 'fly'; b.t = 0; b.home = { x: b.p.x + rnd(-15, 15), y: b.p.y + 14, rz: 50 }; } }
 function feed() {
@@ -81,7 +82,7 @@ function answer(n, dir, q, word, note) {
   burst(strikeAt(n), q, n.red); ui.judge(word + (note ? ', ' + note : ''), ['bad', 'good', 'perfect'][q]); const worth = [.4, 1, 1.8][q] * (1 + Math.min(S.flow, 20) * .05); S.mult = Math.min(12, S.mult + [0, .3, .6][q]); rumble(q === 2 ? 70 : 35, .3 + .3 * q);
   // height: enough to reach the next beat, plus a little less lift each time
   const gap = p.notes[0] ? left(p.notes[0]) : .55, spent = Math.min(7, T.arm + S.perk.arm - Math.ceil(S.arm)); S.arm = Math.max(0, S.arm - [1.7, 1.1, .85][q]); const vy = T.airG * gap / 2 + LIFT[Math.max(0, spent)] + [-6, -1, 1][q]; S.vy = Math.max(vy, Math.min(S.vy, 30 - spent * 4));
-  S.kick = (n.boss ? 1 : Math.sign(n.at.x)) * [.4, .8, 1.3][q]; if (q && S.flow % 10 === 0) { S.key = 1; fx.roll(); pop('Flow ' + S.flow, 1); }
+  fill([0, .02, .042][q] + (n.red && q ? .015 : 0)); S.kick = (n.boss ? 1 : Math.sign(n.at.x)) * [.4, .8, 1.3][q]; if (q && S.flow % 10 === 0) { S.key = 1; fx.roll(); pop('Flow ' + S.flow, 1); }
   S.stop = [.015, .03, .055][q]; S.ts = Math.min(S.ts, [1, .9, .78][q]); S.shake = Math.max(S.shake, [.1, .22, .38][q]); S.punch = .16; if (q === 2) { S.flash = Math.max(S.flash, .1); fx.perfect(S.flow); }
   if (n.red) {
     S.stats.deflects++; S.seen.parry = 1; fx.parry(n.boss); hero.play('deflect'); parts.burst(at, 20, 28, .8, .4, 4, V(0, 3, -S.fz)); points(200 * worth, '', ''); if (n.boss) bossDeflect(q); else { kill(b, 'up', true); if (q === 2 && ++S.focus >= S.perk.heal) { S.focus = 0; heal(); } }

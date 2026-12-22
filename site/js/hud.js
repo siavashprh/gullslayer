@@ -41,13 +41,16 @@ export function hud() {
   const ru = S.run; show('run', !!ru); if (ru) { const l = ru.line.length + '|' + ru.passed; if (shown.run !== l) { shown.run = l; $('run').innerHTML = ru.line.map((_, i) => `<i class="${i < ru.passed ? 'on' : ''}"></i>`).join(''); } }
   // reticle
   const list = [...threats(), bossThreat(), ...noteRings()].filter(h => h && h.left < 1.9 && h.left > -.2); if (S.target) list.push({ p: S.target.p, left: 0, open: true }); drawMarks(list);
+  const ik = Math.round(S.ink * 50); if (shown.ink !== ik) { shown.ink = ik; $('ink').style.setProperty('--f', S.ink * 100 + '%'); $('ink').classList.toggle('full', S.ink >= 1); } set('inkk', tc ? 'Ink' : keyName(opt.keys.ink));
   set('flow', S.flow > 2 ? 'Flow ' + S.flow : '');
   // teaching
   const D = S.seen, kn = keyName, key = tc ? { p: 'Deflect', s: 'Slash', j: 'Jump', l: 'the stick left', u: 'the stick up' } : { p: kn(opt.keys.parry) + ' or right click', s: kn(opt.keys.slash) + ' or click', j: kn(opt.keys.jump), l: '← or ' + kn(opt.keys.left), u: '↑ or ' + kn(opt.keys.up) }; let h = '';
+  if (S.sp) h = 'Cut! Press ' + key.s + ' as fast as you can'; else if (S.ink >= 1 && !D.ink) h = 'The ink is ready. ' + (tc ? 'Tap the ink pot' : keyName(opt.keys.ink)) + ' to stop the world'; else {
   const nr = list.find(h => h.note && h.first); if (nr && S.stats.notes < 9) h = (nr.red ? 'Red diamond: ' + key.p : 'Yellow disc: ' + key.s) + ' as the ring lands' + (nr.arrow && nr.arrow !== 'side' ? ', holding ' + ARROW[nr.arrow] : ''); else if (list.length && !nr && (S.stats.deflects < 2)) h = key.p + ' as the ring lands'; else if (S.target?.st === 'stun' && !D.counter) h = 'It is open. ' + key.s;
   else if (S.final === 'ready') h = 'One last launch. Make it a big one'; else if (canTransfer() && !D.transfer && S.mode === 'wave') h = 'Hold ' + key.u + ' as you leave the lip to jump to the wave on your left';
   else if (B && B.st === 'stun') h = 'Finish it'; else if (!D.land) { if (S.mode === 'wave') h = S.phi < .55 && S.th < .4 ? 'Hold ' + key.l + ' to carve up the wave' : 'Hold ' + key.j + ', let go near the top'; else if (S.mode === 'air' && S.vy < 0 && S.y < heightAt(S.z) + 14) h = 'Let go of everything to land level'; }
   else if (S.run && !D.shrine) { h = 'Follow the lanterns through the gates'; if (S.stats.gates > 2) D.shrine = 1; }
+  }
   if (!opt.hints) h = ''; set('hint', h); $('hint').style.opacity = h ? 1 : 0;
 }
 

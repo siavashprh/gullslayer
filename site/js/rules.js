@@ -9,6 +9,7 @@ import { orient } from './physics.js';
 import { startBoss } from './boss.js';
 import { ui } from './hud.js';
 import { pulse, beat } from './rhythm.js';
+import { fill } from './ink.js';
 import { fx } from './audio.js';
 import { camShift } from './camera.js';
 
@@ -109,14 +110,14 @@ function runStep(dt) {
 }
 function gate(o, ds) {
   const S = G.S, r = S.run; if (!r) return; if (ds > 9) { r.streak = 0; return; }
-  r.passed++; r.streak++; S.stats.gates++; o.glow = 1; S.bankT = 0; const last = r.passed && o.z === r.end, v = Math.hypot(S.vs, S.fz), k = Math.min(T.maxV, v + 4.5) / v; S.vs *= k; S.fz *= k; points((90 + r.streak * 60) * S.perk.gate, r.streak > 1 ? 'Gate ' + r.streak : 'Gate', ''); fx.gate(r.streak); hero.play('salute'); S.compV += 3;
+  r.passed++; r.streak++; S.stats.gates++; o.glow = 1; S.bankT = 0; const last = r.passed && o.z === r.end, v = Math.hypot(S.vs, S.fz), k = Math.min(T.maxV, v + 4.5) / v; S.vs *= k; S.fz *= k; fill(.012); points((90 + r.streak * 60) * S.perk.gate, r.streak > 1 ? 'Gate ' + r.streak : 'Gate', ''); fx.gate(r.streak); hero.play('salute'); S.compV += 3;
   parts.burst(S.pos.clone().add(V(0, 4, 0)), 10, 16, .9, .5, 4, V(0, 4, -S.fz));
   if (last && r.passed >= r.line.length - 1) { const all = r.passed === r.line.length; S.stats.shrines++; points((all ? 1500 : 700) * S.perk.gate, all ? 'Shrine run, perfect' : 'Shrine run', ''); S.prime = 1; S.primeT = 1.6; S.vs = Math.max(S.vs, 34); S.shrineAir = all ? 16 : 9; fx.bank(); if (all && S.hp < S.maxHp) heal(); }
 }
 
 // ---------- breaking things ----------
-function smashJunk(o) {
-  const S = G.S; o.on = false; S.smash = S.time - S.smashT < 1.6 ? S.smash + 1 : 1; S.smashT = S.time; S.stats.smashed++; S.bankT = 0;
+export function smashJunk(o) {
+  const S = G.S; fill(.008); o.on = false; S.smash = S.time - S.smashT < 1.6 ? S.smash + 1 : 1; S.smashT = S.time; S.stats.smashed++; S.bankT = 0;
   breakUp(o.g, splinter(.5), V(rnd(-3, 3), rnd(9, 15), -S.fz * .92), { push: 8, flesh: o.kind === 'melon' ? 'fish' : 'wood', life: 1.7, spin: 9, at: o.g.position.clone() }); o.g.visible = false;
   points(60 * Math.min(S.smash, 8), S.smash > 2 ? 'Smash × ' + S.smash : '', ''); fx.wood(S.smash); S.shake = Math.max(S.shake, .3); S.compV -= 3; const v = Math.hypot(S.vs, S.fz), k = Math.min(T.maxV, v + 1.6) / v; S.vs *= k; S.fz *= k; parts.burst(o.g.position, 8, 12, 1.1, .6, 0, V(0, 9, -S.fz * .8));
 }

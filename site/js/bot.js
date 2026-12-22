@@ -11,6 +11,7 @@ import { canTransfer, runTarget } from './rules.js';
 let t = 0, n = 0;
 export const makeBot = (skill, slip = .12, sd = .045) => () => {
   const { S, I } = G; I.x = I.y = 0; I.jump = false; n++;
+  if (S.sp) { if (n % 7 === 0) G.slashQ = .05; return; } if (skill && S.ink >= 1 && (S.ph || S.B)) G.inkQ = .1;
   if (skill) for (const h of [...threats(), bossThreat()].filter(Boolean)) if (h.left < .11 && S.parryAge > .5) { G.parryQ = Math.random() < slip ? 0 : .1; if (!G.parryQ) S.parryAge = 0; }
   if (S.mode === 'wave') {
     t += S.dt; const up = t > (skill ? 3.2 : 1.5); let goal = up ? 1.3 : 0;

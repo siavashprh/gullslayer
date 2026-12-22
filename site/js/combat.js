@@ -18,6 +18,7 @@ export const deflectWindow = S => (T.window + (S.stats.deflects < 3 ? .06 : 0)) 
 // ---------- the sword ----------
 export function swordStep(real, dt) {
   const { S, I } = G; S.cool -= real; S.parryT -= dt; S.parryAge += dt; S.parryCool -= dt;
+  if (S.sp) return;
   if (G.parryQ > 0 && S.ph) { G.parryQ = 0; if (S.cool <= 0 && !judge('parry')) { hero.play('parry'); fx.guard(); S.cool = .13; } }
   if (G.parryQ > 0 && S.parryCool <= 0 && S.mode !== 'wipe' && S.stum <= 0) { // tapping again and again shrinks the window
     G.parryQ = 0; S.parryT = S.parryAge < .5 ? T.windowMash : deflectWindow(S); S.parryAge = 0; S.parryCool = .13; hero.play('parry'); fx.guard();
@@ -68,6 +69,7 @@ export function moveBirds(dt) {
   birds.forEach((b, i) => {
     if (!b.alive) { b.wait = (b.wait ?? 0) - dt; if (i < cap && b.wait <= 0) spawn(b); return; }
     b.t += dt; const p = b.p, ox = p.x, oy = p.y, top = heightAt(S.z); let rate = 9 + (i % 4), amp = .62, fold = 0, rear = 0;
+    if (b.st === 'held') { b.pose(S.real, 0, .5); b.flap(performance.now() / 1000, 4, .3); b.g.rotation.set(0, Math.PI, 0); b.g.position.copy(p); return; }
     if (b.st === 'fall') { b.v.y -= 34 * dt; p.addScaledVector(b.v, dt); b.g.rotation.x += 9 * dt; b.g.rotation.z += 13 * dt; if (b.t > 1.3) { b.alive = false; b.g.visible = false; b.wait = S.mode === 'air' ? .25 : rnd(.4, 2); } b.g.position.copy(p); return; }
     if (b.st === 'fly') {
       const h = b.home, k = 1 - Math.exp(-(S.mode === 'air' ? 3.4 : 1.1) * dt), w = S.time * 1.7 + b.ph;

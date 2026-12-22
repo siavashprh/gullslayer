@@ -3,6 +3,7 @@
 import { G, V, clamp } from './state.js';
 import { cam, view } from './world.js';
 import { opt } from './settings.js';
+import { beat } from './rhythm.js';
 const cv = document.getElementById('marks'), c = cv.getContext('2d'), INK = '#101a30', PAPER = '#fff8e6', CUT = '#ffc914', HIT = '#e3271b', v = V();
 const SIZE = { small: .78, normal: 1, large: 1.3 }; let w = 0, h = 0, bursts = [];
 function fit() { const d = Math.min(devicePixelRatio || 1, 2); if (w === view.w && h === view.h) return; w = view.w; h = view.h; cv.width = w * d; cv.height = h * d; c.setTransform(d, 0, 0, d, 0, 0); c.lineJoin = c.lineCap = 'round'; }
@@ -21,6 +22,10 @@ export function burst(p, q, red) { const s = spot(p); if (s) bursts.push({ ...s,
 // each mark: { p, left (seconds), red, big, arrow, first, open }
 export function drawMarks(list) {
   fit(); c.clearRect(0, 0, w, h); const R = base(), now = performance.now(); if (G.mode !== 'play') { bursts = []; return; }
+  const sp = G.S.sp; if (sp) { // vermilion strokes hang in the air until the sword goes home
+    for (const l of sp.lines) { const e = Math.min(1, (now - l.t) / 70), L = Math.max(w, h) * .62 * l.w * e, cx = w * (.5 + l.x), cy = h * (.45 + l.y), dx = Math.cos(l.a), dy = Math.sin(l.a), k = R * .34; c.beginPath(); c.moveTo(cx - dx * L, cy - dy * L); c.quadraticCurveTo(cx - dy * k, cy + dx * k, cx + dx * L, cy + dy * L); c.quadraticCurveTo(cx + dy * k, cy - dx * k, cx - dx * L, cy - dy * L); c.fillStyle = HIT; c.fill(); }
+    const f = Math.max(0, (sp.end - beat.pos) / (sp.end - sp.from)), bw = Math.min(420, w * .6); c.fillStyle = INK; c.fillRect(w / 2 - bw / 2 - 5, h * .74 - 5, bw + 10, 22); c.fillStyle = PAPER; c.fillRect(w / 2 - bw / 2, h * .74, bw, 12); c.fillStyle = HIT; c.fillRect(w / 2 - bw / 2, h * .74, bw * f, 12); return;
+  }
   const on = list.map(m => ({ ...m, s: spot(m.p) })).filter(m => m.s);
   bursts = bursts.filter(b => now - b.t < 230); for (const b of bursts) { const k = (now - b.t) / 230, e = 1 - (1 - k) ** 3; c.globalAlpha = 1 - k; shape(b.x, b.y, R * (1.1 + e * (.8 + b.q * .8)), b.red); line((1 - k) * (9 + b.q * 7) + 5, INK); line((1 - k) * (9 + b.q * 7), b.q === 2 ? PAPER : b.red ? HIT : CUT); if (b.q === 2) for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + .39, r0 = R * (1.5 + e * 1.3), r1 = r0 + R * .8 * (1 - k); c.beginPath(); c.moveTo(b.x + Math.cos(a) * r0, b.y + Math.sin(a) * r0); c.lineTo(b.x + Math.cos(a) * r1, b.y + Math.sin(a) * r1); line(9, INK); line(5, CUT); } c.globalAlpha = 1; }
   // the order of what is coming: a thread from one to the next

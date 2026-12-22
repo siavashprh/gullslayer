@@ -351,15 +351,17 @@ export function makeSky() {
 export function makePost() {
   const uniforms = {
     tC: { value: null }, tD: { value: null }, uPx: { value: new THREE.Vector2() }, uT: U.uT, uInk: U.uInk, uFoam: U.uFoam,
-    uRain: { value: 0 }, uSpeed: { value: 0 }, uFlash: { value: 0 }, uKey: { value: 0 }, uNF: { value: new THREE.Vector2(.5, 3000) }, uK: { value: 1 }
+    uRain: { value: 0 }, uSpeed: { value: 0 }, uFlash: { value: 0 }, uKey: { value: 0 }, uSplit: { value: 0 }, uNF: { value: new THREE.Vector2(.5, 3000) }, uK: { value: 1 }
   };
   const mat = new THREE.ShaderMaterial({
     uniforms, depthTest: false, depthWrite: false,
-    vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+    vertexShader: `varying vec2 vv;void main(){vv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader: noiseGLSL + /* glsl */`
-    uniform sampler2D tC,tD;uniform vec2 uPx,uNF;uniform vec3 uInk,uFoam;uniform float uT,uRain,uSpeed,uFlash,uK,uKey;varying vec2 v;
+    uniform sampler2D tC,tD;uniform vec2 uPx,uNF;uniform vec3 uInk,uFoam;uniform float uT,uRain,uSpeed,uFlash,uK,uKey,uSplit;varying vec2 vv;
     float iz(vec2 p){float d=texture2D(tD,p).x;return mix(1./uNF.x,1./uNF.y,d);}
     void main(){
+      // the whole print is cut across and slides apart
+      vec2 v=vv;float gap=0.;if(uSplit>0.){float as=uPx.y/uPx.x;vec2 d=normalize(vec2(1.,.42)),nn=vec2(-d.y,d.x),p=(v-.5)*vec2(as,1.);float sd=dot(p,nn);float e=uSplit*uSplit*(3.-2.*uSplit);v+=sign(sd)*(d*.05+nn*-.012)*e/vec2(as,1.);gap=1.-smoothstep(.010*e,.014*e+.0005,abs(sd));}
       vec2 o=uPx*uK;
       float c0=iz(v),l=iz(v-vec2(o.x,0)),r=iz(v+vec2(o.x,0)),u=iz(v+vec2(0,o.y)),d=iz(v-vec2(0,o.y));
       float lap=max(abs(l+r-2.*c0),abs(u+d-2.*c0))/max(max(max(l,r),max(u,d)),c0);
@@ -387,6 +389,7 @@ export function makePost() {
       c*=.955+.05*gr+.045*fi;
       c*=1.-.22*smoothstep(.55,1.1,ra);
       c=mix(c,vec3(.95,.90,.79),uFlash);
+      c=mix(c,vec3(.99,.95,.86),gap);
       gl_FragColor=vec4(c,1.);
     }`
   });

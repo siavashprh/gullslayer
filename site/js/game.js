@@ -14,6 +14,7 @@ import { hud, menu, results, ui } from './hud.js';
 import { openMenu, closeMenu, onAction, menuPad, padIdle, syncSettings, dressing } from './menu.js';
 import { opt, saveOpt, LEVEL } from './settings.js';
 import { makeBot } from './bot.js';
+import { inkStep } from './ink.js';
 import { attach, debrisStep, clearDebris } from './destruct.js';
 import * as snd from './audio.js';
 
@@ -38,9 +39,9 @@ export function step(real) {
   // body spring: every landing, pump and g-load passes through the knees
   S.compV += (-S.comp * 190 - S.compV * 15) * dt; S.comp = clamp(S.comp + S.compV * dt, -.8, .4);
   stageStep(dt); if (S.mode === 'wave') ride(dt); else if (S.mode === 'air') fly(dt); else tumble(dt);
-  beatStep(real); S.punch -= real; phraseStep(); swordStep(real, dt); moveBirds(dt); moveProps(dt); bossStep(dt); debrisStep(dt); if (S.mode === 'air') S.pos.set(S.x, S.y, S.z);
+  S.real = real; inkStep(real); beatStep(real); S.punch -= real; phraseStep(); swordStep(real, dt); moveBirds(dt); moveProps(dt); bossStep(dt); debrisStep(dt); if (S.mode === 'air') S.pos.set(S.x, S.y, S.z);
 
-  hero.g.position.copy(S.pos); hero.update(dt, { mode: S.mode, crouch: G.I.jump, steer: S.mode === 'wave' ? S.steer : 0, comp: S.comp, load: S.mode === 'wave' ? S.load : 0, tuck: S.tuck, vy: S.vy, tube: S.inTube, stum: S.stum > 0, tumble: S.mode === 'wipe' ? S.wipeT : 0, next: nextNote() });
+  hero.g.position.copy(S.pos); hero.update(S.sp ? real : dt, { mode: S.mode, crouch: G.I.jump, steer: S.mode === 'wave' ? S.steer : 0, comp: S.comp, load: S.mode === 'wave' ? S.load : 0, tuck: S.tuck, vy: S.vy, tube: S.inTube, stum: S.stum > 0, tumble: S.mode === 'wipe' ? S.wipeT : 0, next: nextNote() });
   hero.after(dt, S.pos); hero.g.visible = !(S.safe > 0 && S.time > 2 && S.mode !== 'wipe' && Math.floor(S.time * 14) % 2);
   if (Math.abs(S.wakeZ - S.z) > 1.1) { S.wakeZ = S.z; const p = S.pos.clone().addScaledVector(S.normal, .3).add(V(0, 0, 2)), w = 1.5 + Math.min(1.6, Math.abs(S.slip) * .07); wake.push(p.clone().addScaledVector(S.tan, w), p.clone().addScaledVector(S.tan, -w), S.mode === 'wave'); }
   parts.update(dt); strokes.update(real, cam);
@@ -50,7 +51,7 @@ export function step(real) {
   if (S.stage === 1 || S.stage === 3 && !S.final) { S.boltT -= dt; if (S.boltT < 0) { S.boltT = rnd(4, 9); U.uBolt.value = 1; U.uSeed.value = Math.random(); } } U.uBolt.value = Math.max(0, U.uBolt.value - real * 2.6);
   if (dressing()) camDress(real); else camStep(real, dt);
   const fast = clamp((speed(S) - 45) / 45, 0, 1), p = post.uniforms, calm = !opt.flash; p.uSpeed.value = calm ? 0 : damp(p.uSpeed.value, S.mode === 'wave' ? fast * .9 : S.vy < -30 ? .6 : 0, 6, real);
-  S.flash = Math.max(0, S.flash - real * 2.2); p.uFlash.value = calm || S.key > .15 ? 0 : S.flash; S.key = Math.max(0, S.key - real * 9); p.uKey.value = calm || S.key < .15 ? 0 : 1; snd.ambience({ speed: fast + .15, up: clamp(S.phi, 0, 1), load: S.load, slip: Math.abs(S.slip), steer: S.steer, air: S.mode === 'air', height: Math.max(0, S.pos.y - heightAt(S.z)), fall: S.vy, tube: S.inTube, quiet: G.mode !== 'play' }); if (G.mode === 'play') snd.music(STAGES[S.stage].mus);
+  S.flash = Math.max(0, S.flash - real * 2.2); p.uFlash.value = calm || S.key > .15 ? 0 : S.flash; S.key = Math.max(0, S.key - real * 9); S.split = Math.max(0, S.split - real * 1.9); p.uSplit.value = calm ? 0 : S.split; p.uKey.value = calm || S.key < .15 ? 0 : 1; snd.ambience({ speed: fast + .15, up: clamp(S.phi, 0, 1), load: S.load, slip: Math.abs(S.slip), steer: S.steer, air: S.mode === 'air', height: Math.max(0, S.pos.y - heightAt(S.z)), fall: S.vy, tube: S.inTube, quiet: G.mode !== 'play' }); if (G.mode === 'play') snd.music(STAGES[S.stage].mus);
 
   if (G.mode === 'play') { if (S.final === 'up' && S.vy < 6) finish('won'); else if (S.over === 'escape' && S.mode === 'wave') finish('escape'); else if (S.over === 'drown' && S.wipeT > 1.6) finish('drown'); }
 }

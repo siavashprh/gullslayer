@@ -89,11 +89,11 @@ let fN = 0, fT = 0; const fps = raw => { $('fps').hidden = !opt.fps; fN++; fT +=
 const clearLens = () => { for (const l of [birds, kois]) for (const b of l) if (b.alive) b.g.visible = b.p.distanceTo(cam.position) > (l === kois ? 13 : 6); };
 let inRoom = false;
 // Auto detail: fewer pixels while the machine is struggling, and the full picture back once it isn't.
-let win = [], calmT = 0, wait = 6, best = 0;
+let win = [], calmT = 0, raised = -1e6, wait = 5, best = 0;
 function sharpness(raw, now) {
   if (opt.picture !== 'auto' || raw > .2) return; win.push(raw); if (win.length < 90) return; win.sort((a, b) => a - b); const mid = win[45], bad = win[72]; win = []; best = Math.max(best, detail());
-  if (mid > .0215 && view.dpr > .75) { if (now - calmT < 9000) wait = Math.min(90, wait * 2.5); view.dpr = Math.max(.75, view.dpr * .85); resize(); calmT = now; }
-  else if (bad < .0185 && view.dpr < best - .01 && now - calmT > wait * 1000) { view.dpr = Math.min(best, view.dpr / .85); resize(); calmT = now; }
+  if (mid > .0215 && view.dpr > .75) { if (now - raised < 12000) wait = Math.min(90, wait * 2.5); view.dpr = Math.max(.75, view.dpr * .85); resize(); calmT = now; }
+  else if (mid < .0178 && bad < .026 && view.dpr < best - .01 && now - calmT > wait * 1000) { view.dpr = Math.min(best, view.dpr / .85); resize(); calmT = raised = now; }
 }
 function tea(dt) { if (!inRoom) { inRoom = true; reset(); enterRoom(); snd.start(); } roomStep(dt); snd.tea(); frameFor(true, true); if (!window.__NODRAW) render(roomScene); hud(); }
 function loop(now) {

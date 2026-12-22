@@ -18,6 +18,7 @@ Run it: `npm start` (any static server pointed at `site` works too).
 | `site/js/tako.js` | The octopus, fought while surfing |
 | `site/js/ink.js` | The ink pot: stop the world, cut, sheathe |
 | `site/js/destruct.js` | Slices any model along real planes and throws the pieces |
+| `site/js/room.js` | The wardrobe: a kotatsu, tea, and Fuji in the snow |
 | `site/js/album.js` | Catches your best moments as prints |
 | `site/js/rules.js` | Score, breath, stages, gates and boats |
 | `site/js/actors.js` | Models, poses and the animation library |
@@ -28,6 +29,7 @@ Run it: `npm start` (any static server pointed at `site` works too).
 Tests (Python, Playwright, `npm i` first) run with `npm test`. `tests/play.py` plays full runs as a masher and at three levels
 of timing. The masher should drown, and flow should grow with accuracy.
 `tests/tides.py` plays all five tides and times each step.
+`tests/deflect.py` presses at set distances from the beat and prints which count.
 `tests/gates.py` measures how ridable the gate lines are at different reaction times, `tests/menu.py` walks every menu
 route, `tests/sync.py` measures how closely
 the rings follow the music, and `tests/sound.py` renders the sea offline and prints its levels.

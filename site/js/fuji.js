@@ -2,7 +2,7 @@
 // Every ridge follows the mountain's own slope lines: they fan out from the crater and
 // run down with the concave sweep of the cone, as a woodblock carver would cut them.
 // Channels: r = light and shade, g = keyline ink, b = winter snow, a = summer snow.
-// A second sheet holds the country at its foot: r = tone, g = ink, b = which range, a = cover.
+// A second sheet holds the country at its foot, in full colour, with cover in alpha.
 import * as THREE from 'three';
 
 export const FUJI = { az: .13, x0: -1.75, x1: 1.75, y1: .42 }; // the piece of sky the sheets cover, in radians
@@ -67,28 +67,43 @@ void main(){
 }`;
 
 const country = common + /* glsl */`
-// one cedar: tiers of a pointed crown on a stem
-float cedar(vec2 p,float s){p/=s;if(p.y<0.||p.y>1.)return 0.;float k=fract(p.y*3.2);float w=(1.-p.y)*.36*(.72+.45*(1.-k));return 1.-smoothstep(w-.05,w+.05,abs(p.x));}
+const vec3 INK=vec3(.08,.13,.23),PAPER=vec3(.96,.92,.82);vec3 col;float cov;const float E=.00035;
+void put(vec3 c,float m){col=mix(col,c,m);cov=max(cov,m);}
+float in_(float d){return 1.-smoothstep(-E,E,d);}
+void shape(float d,vec3 c,float w){put(INK,in_(d-w));put(c,in_(d));}
+float mound(float x,float f,float k){return .55*n1(x*f+k)+.30*n1(x*f*2.3+k*3.)+.15*n1(x*f*5.1+k*7.);}
+float ell(vec2 p,vec2 r){return (length(p/r)-1.)*min(r.x,r.y);}
+// a wind-bent pine: a leaning trunk and flat clouds of needles, lit from above
+void pine(vec2 p,float s,float r){if(abs(p.x)>s*.62||p.y<-.002||p.y>s*1.12)return;p/=s;float dir=r>.5?1.:-1.;float tx=dir*(.20*sin(p.y*2.6)-.02);
+  put(vec3(.30,.20,.16),in_((max(abs(p.x-tx)-.045*(1.25-p.y),max(p.y-.95,-p.y)))*s));
+  for(int i=0;i<4;i++){float k=float(i),y=.42+.18*k,x=dir*.20*sin(y*2.6)+(mod(k,2.)<.5?-1.:1.)*(.17-.04*k)*dir;vec2 q=p-vec2(x,y);float R=.31-.045*k;q.y+=.018*sin(q.x*34.+r*9.);float d=ell(q,vec2(R,.082))*s;shape(d,mix(vec3(.12,.27,.25),vec3(.33,.52,.34),smoothstep(-.03,.045,q.y+.02*sin(q.x*50.))),.00055);}}
+// a cedar: tiers of a pointed crown
+void cedar(vec2 p,float s,vec3 c){if(abs(p.x)>s*.4||p.y<0.||p.y>s)return;p/=s;float k=fract(p.y*3.6);float w=(1.-p.y)*.32*(.62+.55*(1.-k));put(mix(c,c*.62,step(p.x,-.02)),in_((abs(p.x)-w)*s*.7));}
+// a farmhouse under thatch
+void house(vec2 p,float s,float r){if(abs(p.x)>s*1.1||p.y<-.001||p.y>s*1.1)return;p/=s;float wall=max(abs(p.x)-.62,max(p.y-.42,-p.y));shape(wall*s,PAPER,.0005);put(vec3(.32,.24,.2),in_(max(abs(p.x-.2*(r-.5)*2.)-.13,max(p.y-.33,-p.y))*s));
+  float roof=max(abs(p.x)-(.92-(p.y-.36)*.95),max(.34-p.y+.10*p.x*p.x,p.y-.86));vec3 th=mix(vec3(.80,.64,.36),vec3(.55,.40,.26),step(.55,fract(p.x*5.+p.y*2.))*.5+smoothstep(.75,.35,p.y)*.3);shape(roof*s,th,.0006);shape(max(abs(p.x)-.38,abs(p.y-.88)-.045)*s,vec3(.36,.27,.22),.0004);}
 void main(){
-  vec2 q=mix(box.xy,box.zw,v);float x=q.x,y=q.y;float tone=0.,ink=0.,rank=0.,a=0.;
-  for(int i=0;i<5;i++){ // ranges from far to near, each darker, lower and more finely treed
-    float k=float(i);float amp=mix(.050,.016,k/4.),base=mix(.050,.004,k/4.);
-    float open_=mix(1.,smoothstep(.10,.75,abs(x))*.75+.25,1.-k*.18);
-    float h=base+amp*open_*(fbm(vec2(x*mix(3.4,6.5,k/4.)+k*13.7,k*3.1))*1.7-.35);
-    // saw edge of trees along the skyline
-    float fr=mix(130.,64.,k/4.),ts=mix(.0045,.014,k/4.);float tr=0.;
-    for(int j=-1;j<=1;j++){float c=floor(x*fr)+float(j);float cx=(c+.5+.6*(h1(c+k*31.)-.5))/fr;float s=ts*(.55+.75*h1(c*1.7+k));tr=max(tr,cedar(vec2(x-cx,y-(h-ts*.18)),s));}
-    float e=.0009;float on=max(1.-smoothstep(h-e,h+e,y),tr);if(on<=0.)continue;
-    float depth=clamp((h-y)/max(h,.004),0.,1.);
-    // rows of trees on the flanks, thinning into mist toward the foot
-    float rows=0.;for(int r=0;r<4;r++){float ry=h-(.18+.20*float(r))*h-.004;for(int j=-1;j<=1;j++){float c=floor(x*fr*.8+float(r)*.37)+float(j);float cx=(c+.5-float(r)*.37+.7*(h1(c+float(r)*17.+k*5.)-.5))/(fr*.8);if(h1(c*3.1+float(r)*7.+k)>.34)rows=max(rows,cedar(vec2(x-cx,y-ry),ts*(.6+.5*h1(c+9.))));}}
-    float T=.30+.16*k+.10*smoothstep(.5,.62,fbm(vec2(x*22.+k,y*60.)))-.18*depth-rows*.24;
-    float I=(1.-smoothstep(h+.0004,h+.0022,y))*smoothstep(h-.0022,h-.0004,y)*(1.-tr)*.4;
-    tone=mix(tone,T,on);ink=mix(ink,I,on);rank=mix(rank,(k+1.)/5.,on);a=max(a,on);
-  }
-  // a five-storey pagoda and a small torii on the near hill
-  {vec2 p=(q-vec2(-.335,.030))/.034;float d=0.;for(int i=0;i<5;i++){float k=float(i);float yy=p.y-k*.21;float w=.36-.045*k;d=max(d,step(abs(p.x),w*.55)*step(0.,yy)*step(yy,.14));float ro=yy-.13-.10*pow(abs(p.x)/w,2.);d=max(d,step(abs(p.x),w+.05)*step(0.,ro)*step(ro,.075));}d=max(d,step(abs(p.x),.018)*step(1.,p.y)*step(p.y,1.42));if(d>0.){tone=.95;ink=1.;rank=1.;a=1.;}}
-  gl_FragColor=vec4(clamp(tone,0.,1.),ink,rank,a);
+  vec2 q=mix(box.xy,box.zw,v);float x=q.x,y=q.y;col=vec3(.26,.40,.38);cov=0.;float front=smoothstep(.10,.9,abs(x-.13));
+  // 1. the great forest: it climbs the skirts of the mountain in tongues and thins to single trees
+  {float tg=n1(x*9.+2.);float h=.062+.016*front+.052*tg*tg+.018*(n1(x*26.+5.)-.4);
+   for(int r=7;r>=0;r--){float k=float(r),yy=h*(.30+.10*k)+.004*n1(x*23.+k*5.);float f=150.-k*5.;
+     if(y<yy)put(mix(vec3(.17,.31,.33),vec3(.42,.55,.52),k/8.)*(.86+.28*n2(vec2(x*160.,y*420.))),in_(y-yy));
+     for(int j=-1;j<=1;j++){float c=floor(x*f+k*.37)+float(j),a=h1(c*1.31+k*17.);float cx=(c+.5-k*.37+.6*(h1(c+k*9.)-.5))/f;if(a>.10+.07*k*step(5.,k))cedar(vec2(x-cx,y-yy+.0035),.011+.007*h1(c*2.7+k),mix(vec3(.15,.30,.31),vec3(.34,.48,.46),k/7.));}}}
+  // 2. rounded hills, wiped from deep green to pale, with carved contour strokes and round trees
+  for(int i=0;i<2;i++){float k=float(i),h=(i==0?.047:.034)+(i==0?.030:.022)*(mound(x,i==0?4.2:6.3,k*13.+3.)-.45)*(.55+.45*front);float dp=(h-y)/h;
+    if(y<h+.0012){put(INK,in_(y-h-.0006));vec3 c=mix(i==0?vec3(.22,.42,.38):vec3(.32,.50,.30),i==0?vec3(.66,.76,.62):vec3(.84,.82,.58),smoothstep(.02,.75,dp));
+      float st=fract((h-y)*(i==0?260.:300.)+.25*n1(x*40.));c=mix(c,INK,(1.-smoothstep(.0,.16,abs(st-.5)))*step(.46,n2(vec2(x*70.+k*9.,floor((h-y)*280.)*3.)))*.42*smoothstep(.95,.3,dp));put(c,in_(y-h));}
+    for(int r=0;r<3;r++){float f=84.-float(r)*14.;for(int j=-1;j<=1;j++){float c=floor(x*f+float(r)*.4)+float(j);float cx=(c+.5-float(r)*.4+.6*(h1(c+k*31.+float(r))-.5))/f;float g=smoothstep(.42,.62,n1(cx*9.+k*4.+float(r)));if(h1(c*2.3+k+float(r)*5.)<.72*g){float s=.0042+.0024*h1(c);shape(ell(vec2(x-cx,y-h*(1.-.17*float(r))-s*.3),vec2(s,s*.86)),mix(vec3(.16,.33,.28),vec3(.36,.54,.34),smoothstep(-.3,.6,(y-h*(1.-.17*float(r)))/s)),.0005);}}}}
+  // 3. rice terraces stepping down to the water
+  {float h=.0215+.007*n1(x*5.+9.)+.002*n1(x*31.);if(y<h){float w=y+.0016*sin(x*37.)+.0009*sin(x*91.+1.);float row=floor(w/.0036);float cx=x*(26.+7.*h1(row))+h1(row*3.)*9.;float id=h1(floor(cx)*1.7+row*13.);
+     vec3 c=id<.30?vec3(.63,.78,.82):id<.62?vec3(.56,.68,.40):id<.85?vec3(.88,.76,.45):vec3(.76,.80,.56);float fy=fract(w/.0036);if(id>.30)c=mix(c,c*.72,step(.6,fract(x*420.))*step(.35,fy)*.7);c=mix(c,INK,.72*max(1.-smoothstep(.06,.15,fy),1.-smoothstep(.012,.03,abs(fract(cx)-.5)<.5?min(fract(cx),1.-fract(cx)):1.)));put(c,in_(y-h));put(INK,in_(abs(y-h)-.0004)*.8);}}
+  // 4. villages, with smoke from the evening fires, and the pagoda
+  for(int j=-1;j<=1;j++){float f=52.,c=floor(x*f)+float(j),cx=(c+.5+.5*(h1(c*3.7)-.5))/f;if(n1(cx*4.3+2.)>.56){float s=.0085+.0030*h1(c),by=.0125+.0085*h1(c*5.1);house(vec2(x-cx,y-by),s,h1(c*7.));}}
+  {vec2 p=(q-vec2(-.335,.026))/.046;for(int i=4;i>=0;i--){float k=float(i),yy=p.y-k*.19,w=.32-.040*k;shape(max(abs(p.x)-w*.6,max(-yy,yy-.15))*.046,vec3(.78,.30,.20),.0005);float ro=yy-.12-.13*pow(abs(p.x)/w,2.2);shape(max(abs(p.x)-w-.06,max(-ro,ro-.055))*.046,vec3(.23,.30,.36),.0006);}put(INK,in_((max(abs(p.x)-.013,max(.95-p.y,p.y-1.34)))*.046));}
+  // 5. the shore: a long spit of sand under leaning pines
+  {float h=.0082+.0050*n1(x*7.+4.)+.0012*n1(x*43.);if(y<h+.001){put(INK,in_(y-h-.0005)*.8);put(mix(vec3(.97,.90,.74),vec3(.88,.74,.52),smoothstep(.004,.0,y)*.6+.25*step(.62,n2(vec2(x*120.,y*900.)))),in_(y-h));}
+   for(int r=0;r<2;r++){float f=r==0?34.:21.,k=float(r);for(int j=-2;j<=2;j++){float c=floor(x*f)+float(j),a=h1(c*2.9+k*7.);float cx=(c+.5+.7*(h1(c*1.3+k)-.5))/f;if(a<(r==0?.62:.50)*smoothstep(.25,.55,n1(cx*3.1+k*5.+1.)))pine(vec2(x-cx,y-.0062+.003*k),(r==0?.022:.031)*(.75+.5*h1(c*4.1)),h1(c*8.3));}}}
+  gl_FragColor=vec4(clamp(col,0.,1.),cov);
 }`;
 
 export function paintFuji(R, U) {
@@ -99,5 +114,5 @@ export function paintFuji(R, U) {
     R.setRenderTarget(rt); R.render(scene, cam); R.setRenderTarget(null); quad.material.dispose(); return rt.texture;
   };
   const small = window.__TEST ? (window.__FULL ? 1 : .5) : 1, w = max * small, { x0, x1, y1 } = FUJI;
-  U.tFuji.value = paint(mountain, w, w * .28125, [x0, 0, x1, y1]); U.tLand.value = paint(country, w, w / 8, [x0 * 1.8, 0, x1 * 1.8, .125]); quad.geometry.dispose();
+  U.tFuji.value = paint(mountain, w, w * .28125, [x0, 0, x1, y1]); U.tLand.value = paint(country, w, w / 8, [-1.6, 0, 1.6, .125]); U.tLand.value.wrapS = THREE.MirroredRepeatWrapping; quad.geometry.dispose();
 }

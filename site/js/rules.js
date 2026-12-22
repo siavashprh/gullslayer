@@ -30,12 +30,12 @@ function lose(k) { const S = G.S, l = Math.round(S.pend * S.mult * k); if (l > 1
 function breath() { const S = G.S; S.hp--; S.cleanRow = 0; if (S.stage < 3) S.stats.hurtBefore++; S.flash = .25; ui.hurt(); if (S.hp <= 0) { S.over = 'drown'; return true; } }
 export function hurt() { // a beak got through
   const S = G.S; if (S.safe > 0 || S.mode === 'wipe' || S.final) return; fx.hurt(); S.shake = 1; S.safe = 1.7; S.stop = .09; lose(.5); parts.burst(S.pos, 12, 15, 1.6, .5, 3, V(0, 6, -S.fz)); hero.play('stumble');
-  if (S.mode === 'air') { S.vy = Math.min(S.vy, -9); S.arm = 0; S.lunge = null; } else { S.stum = .7; S.vs *= .6; S.fz *= .72; }
+  if (S.mode === 'air') { S.vy = Math.min(S.vy, -9); S.arm = 0; } else { S.stum = .7; S.vs *= .6; S.fz *= .72; }
   if (breath()) wipe('drown');
 }
 export function wipe(why) {
   const S = G.S; if (S.safe > 0 && why !== 'land' && why !== 'drown') return; if (S.mode === 'wipe') return;
-  S.mode = 'wipe'; S.wipeT = 0; S.lunge = null; S.target = null; S.transfer = false; S.shake = 1; S.stum = 0; S.chain = 0; fx.wipe(); parts.burst(S.pos, 90, 24, 2, 1.3, 0, V(0, 14, -S.fz * .5)); lose(1); S.charge = S.prime = 0; if (why !== 'drown') breath();
+  S.mode = 'wipe'; S.wipeT = 0; S.target = null; S.transfer = false; S.shake = 1; S.stum = 0; S.chain = 0; fx.wipe(); parts.burst(S.pos, 90, 24, 2, 1.3, 0, V(0, 14, -S.fz * .5)); lose(1); S.charge = S.prime = 0; if (why !== 'drown') breath();
   shout(S.over ? 'Drowned' : 'Wipeout', { land: 'Let go of the keys earlier to level out', boat: 'Mind the boats', gust: 'Get off the red stripe', close: 'The wave closed on you', drown: '' }[why]);
 }
 export function heal(n = 1) { const S = G.S; if (S.hp < S.maxHp) { S.hp = Math.min(S.maxHp, S.hp + n); pop('Second wind', 1); fx.bank(); } }
@@ -130,4 +130,3 @@ export function moveProps(dt) {
   // the lip sheds water all the time
   if ((S.lipSpray -= dt) < 0) { S.lipSpray = .035; const z = S.z - rnd(14, 190), p = lipPhi(z), w = W.cur, b = heightAt(z); _t.set(w.ox - w.a * Math.sin(p), b * (1 - Math.cos(p)), z); parts.add(_t, V(rnd(2, 11), rnd(-2, 7), -S.fz * .15), rnd(.4, 1.7), rnd(.9, 1.7), 0, 22); }
 }
-export { layFlock } from './combat.js';

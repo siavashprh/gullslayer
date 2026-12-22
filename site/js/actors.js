@@ -139,12 +139,12 @@ export class Surfer {
     this.trail = new THREE.Mesh(tg, brushMat()); this.trail.frustumCulled = false; this.trail.material.uniforms.k.value = 0;
   }
   // name is a cut direction, one of KEYS, or 'flourish'
-  play(name, wait = 0) {
+  play(name, wait = 0, from = 0) {
     const list = CUTS[name]; let a;
     if (list) { const n = this.n[name] = ((this.n[name] ?? -1) + 1) % list.length; a = { ...list[n], cut: true }; }
     else if (name === 'flourish') a = { ...arc([1, 0, .3], 0, 4 * Math.PI, { c: V(.55, 1.6, .1), r: .25, dur: .9, two: 0 }), soft: true };
     else a = { ...KEYS[name], key: true };
-    this.a = a; this.t = 0; this.wait = wait; this.from = { hr: this.pose.hr.clone(), hl: this.pose.hl.clone(), sw: this.pose.sw.clone() };
+    this.a = a; this.t = from; this.wait = wait; this.from = { hr: this.pose.hr.clone(), hl: this.pose.hl.clone(), sw: this.pose.sw.clone() };
   }
   setLook({ coat, hat, board, blade }) {
     for (const m of [this.torso, this.skirt, this.armR[0], this.armL[0]]) m.material = ink(coat.coat); this.belt.material = ink(coat.belt); for (const m of [this.legF[0], this.legB[0]]) m.material = ink(coat.leg);

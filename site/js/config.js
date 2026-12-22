@@ -5,7 +5,14 @@ export const T = {
   // air
   airG: 26, kick: 7, pop: 25, airAcc: 20, spin: 8.6, flip: 7.4, spinAcc: 34, level: 7, tol: .75,
   // sword
-  arm: 8, bounce: [23, 20, 18, 16, 14, 12, 10, 8], reach: 34, bossReach: 80, lunge: .14,
+  arm: 8, bossReach: 80,
+  // rhythms, as beats between gulls; one is drawn after another through a jump
+  patterns: [
+    [[1, 1, 1, 1], [1, 1, 2], [2, 1, 1]],
+    [[1, 1, 1, 1], [1, .5, .5, 1], [1, 1, .5, .5]],
+    [[1, .5, .5, 1], [.5, .5, 1], [1.5, .5, 1], [1, 1, 1, 1]],
+    [[1, 1, 1, 1], [1, 1, .5, .5], [1.5, .5, 1, 1]]
+  ],
   // deflects
   window: .20, windowMash: .08, tell: .95, dive: .42,
   hp: 4, countersPerHeal: 3,
@@ -21,7 +28,7 @@ export const STAGES = [
     deep: '#1a2f52', mid: '#3d6486', pale: '#8fb0ba', foam: '#efe8d6', haze: '#b9b8a8', top: '#47566a', cloud: '#7d8791', fuji: '#2c3d58', sun: '#a9a898' }),
   wave({ mood: 2, name: 'The great wave', sub: 'Steeper. Higher.', a: 38, b: 47, curl: .85, len: 46, rain: 0, mus: 2, cap: 12, atk: [3.4, 5], first: 5,
     deep: '#183a66', mid: '#3f7ba0', pale: '#a6cbd0', foam: '#fbf2dc', haze: '#eec79a', top: '#2f5f8c', cloud: '#f3e6c9', fuji: '#a8432c', sun: '#d9502f' }),
-  wave({ mood: 3, name: 'The albatross', sub: 'Cut where the arrow points', a: 40, b: 38, curl: .8, len: 1e9, rain: .35, mus: 3, cap: 3, atk: [9, 13], first: 12,
+  wave({ mood: 3, name: 'The albatross', sub: 'Cut on the beat, where the arrow points', a: 40, b: 38, curl: .8, len: 1e9, rain: .35, mus: 3, cap: 3, atk: [9, 13], first: 12,
     deep: '#142746', mid: '#345a80', pale: '#8fb3c2', foam: '#f3ead4', haze: '#c98f6c', top: '#1b2846', cloud: '#3c4a68', fuji: '#1d2a48', sun: '#f3e3bb' })
 ];
 export const SPACE = { mood: 3, rain: 0, deep: '#10203f', mid: '#2c4f78', pale: '#86a9bd', foam: '#f6edd8', haze: '#34416e', top: '#070c1f', cloud: '#18234a', fuji: '#141d3a', sun: '#f3e3bb' };
@@ -36,7 +43,8 @@ export const GOALS = [
   ['Bank 25,000 in one landing', s => s.bank >= 25000], ['Do 3 counter cuts', s => s.counters >= 3], ['Slay the albatross', s => s.won],
   ['Cut 80 gulls in one run', s => s.gulls >= 80], ['Deflect 20 attacks in one run', s => s.deflects >= 20], ['Spin and flip in the same jump', s => s.both],
   ['Bank 60,000 in one landing', s => s.bank >= 60000], ['Slay it with 3 breaths left', s => s.won && s.hp >= 3], ['Reach the albatross unhurt', s => s.stage >= 3 && s.hurtBefore === 0],
-  ['Finish a shrine run', s => s.shrines >= 1], ['Collect 60 lanterns in one run', s => s.lanterns >= 60], ['Carry 4 powers at once', s => s.boons >= 4], ['Finish 4 shrine runs in one run', s => s.shrines >= 4]
+  ['Finish a shrine run', s => s.shrines >= 1], ['Collect 60 lanterns in one run', s => s.lanterns >= 60], ['Carry 4 powers at once', s => s.boons >= 4], ['Finish 4 shrine runs in one run', s => s.shrines >= 4],
+  ['Keep a flow of 15', s => s.flow >= 15], ['Play a perfect phrase', s => s.phrases >= 1], ['Hit 60 perfect cuts in one run', s => s.perfects >= 60]
 ];
 export const SASHES = [['Vermilion', '#c63d28', 0], ['Indigo', '#2f6fa8', 3], ['Gold', '#d99a2b', 6], ['Paper', '#f3e8cf', 10], ['Ink', '#18243c', 15]];
 
@@ -45,8 +53,8 @@ export const SASHES = [['Vermilion', '#c63d28', 0], ['Indigo', '#2f6fa8', 3], ['
 export const KINDS = [
   { id: 'open', name: 'Open water' },
   { id: 'tower', name: 'The tower', keep: 'Launch 20% higher', twist: 'Taller and steeper', col: '#e9c46a', b: 1.22, a: .92 },
-  { id: 'iron', name: 'Iron tide', keep: 'Two more cuts per jump', twist: 'Helmets everywhere', col: '#8d99a6', armor: 2.6 },
-  { id: 'hungry', name: 'Hungry water', keep: 'Easier deflects, and counters heal sooner', twist: 'Gulls attack twice as often', col: '#d1492e', atk: .5 },
+  { id: 'iron', name: 'Iron tide', keep: 'Two more notes per jump', twist: 'Helmets everywhere', col: '#8d99a6', armor: 2.6 },
+  { id: 'hungry', name: 'Hungry water', keep: 'Wider timing, and deflects heal sooner', twist: 'Twice as many red rings', col: '#d1492e', atk: .5 },
   { id: 'gold', name: 'Golden run', keep: 'All points up by half', twist: 'Twice the boats', col: '#f0b429', gold: 3.5, boats: 2 },
   { id: 'tube', name: 'The long barrel', keep: 'Barrels give back breath', twist: 'The roof comes down low', col: '#5fb3a1', curl: 1.7 },
   { id: 'powder', name: 'Powder keg', keep: 'Double blast, and a harder bounce from bombs', twist: 'Bombers in every flock', col: '#c2562d', bomber: 3 },

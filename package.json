@@ -1,6 +1,6 @@
 {
   "name": "gullslayer",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "description": "Browser surfing game with a sword, drawn like a woodblock print",
   "scripts": {
     "start": "npx serve site",

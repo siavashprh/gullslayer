@@ -4,8 +4,9 @@ import { G } from './state.js';
 import { opt, saveOpt, resetOpt, keyName, DEFAULTS } from './settings.js';
 import { on, clear } from './input.js';
 import { stepLook, undress } from './hud.js';
+import * as snd from './audio.js';
 const $ = id => document.getElementById(id), root = $('menu');
-const PARENT = { sound: 'settings', game: 'settings', picture: 'settings', controls: 'settings' };
+const PARENT = { sound: 'settings', game: 'settings', picture: 'settings', controls: 'settings', tap: 'game' };
 const acts = {}, from = {}; let ctx = 'title', page = 'home', armed = 0;
 export const dressing = () => page === 'wardrobe' && !root.hidden && ctx === 'title';
 
@@ -13,7 +14,7 @@ export function onAction(map) { Object.assign(acts, map); }
 export function openMenu(c) { ctx = c; root.dataset.ctx = c; root.hidden = false; $('mhead').textContent = c === 'title' ? 'Gullslayer' : 'Paused'; go('home'); }
 export function closeMenu() { root.hidden = true; }
 function go(p) {
-  const returning = from[p]; if (page === 'wardrobe') undress(); page = p; disarm(); stopBinding(); for (const s of root.querySelectorAll('[data-page]')) s.hidden = s.dataset.page !== p; root.classList.toggle('sub', p !== 'home');
+  const returning = from[p]; if (page === 'wardrobe') undress(); page = p; disarm(); stopBinding(); tapping(p === 'tap'); for (const s of root.querySelectorAll('[data-page]')) s.hidden = s.dataset.page !== p; root.classList.toggle('sub', p !== 'home');
   $('back').hidden = p === 'home'; root.scrollTop = 0; (returning?.offsetParent ? returning : items()[0])?.focus({ preventScroll: true }); delete from[p];
 }
 const back = () => page !== 'home' ? go(PARENT[page] || 'home') : ctx === 'pause' && acts.resume();
@@ -29,11 +30,22 @@ root.addEventListener('click', e => {
 
 // ---------- settings page ----------
 function sync() {
-  for (const el of root.querySelectorAll('[data-opt]')) { const k = el.dataset.opt; if (el.type === 'range') { el.value = opt[k]; $(el.id + 'v').textContent = k === 'fov' ? opt[k] + '°' : opt.mute[k] ? 'Muted' : opt[k] + '%'; } else if (el.type === 'checkbox') el.checked = opt[k]; else el.checked = opt[k] === el.value; }
+  for (const el of root.querySelectorAll('[data-opt]')) { const k = el.dataset.opt; if (el.type === 'range') { el.value = opt[k]; $(el.id + 'v').textContent = k === 'fov' ? opt[k] + '°' : k === 'offset' ? (opt[k] > 0 ? '+' : '') + opt[k] + ' ms' : opt.mute[k] ? 'Muted' : opt[k] + '%'; } else if (el.type === 'checkbox') el.checked = opt[k]; else el.checked = opt[k] === el.value; }
   for (const b of document.querySelectorAll('[data-mute]')) { const off = opt.mute[b.dataset.mute]; b.setAttribute('aria-pressed', off); b.setAttribute('aria-label', (off ? 'Unmute ' : 'Mute ') + b.dataset.what); b.title = b.getAttribute('aria-label'); }
   for (const b of root.querySelectorAll('[data-bind]')) b.querySelector('b').textContent = keyName(opt.keys[b.dataset.bind]);
 }
 root.addEventListener('input', e => { const el = e.target, k = el.dataset.opt; if (!k) return; opt[k] = el.type === 'range' ? +el.value : el.type === 'checkbox' ? el.checked : el.value; saveOpt(); sync(); acts.changed(k); });
+// ---------- setting the beat offset by tapping along ----------
+let taps = null, tapTimer = 0;
+function tapping(onPage) {
+  clearInterval(tapTimer); if (taps && !onPage) { taps = null; if (ctx === 'pause') snd.pause(true); return; } if (!onPage) return;
+  snd.start(); taps = { t0: 0, n: 0, l: [] }; $('tapmsg').textContent = ''; tapTimer = setInterval(() => { const t = snd.now(); if (!t) return; taps.t0 ||= t + .5; while (taps.t0 + taps.n * .6 < t + .25) snd.click(taps.t0 + taps.n++ * .6); }, 60);
+}
+$('tapper').addEventListener('pointerdown', tap); $('tapper').addEventListener('keydown', e => { if (!e.repeat && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); tap(); } });
+function tap() {
+  if (!taps?.t0) return; const d = (snd.now() - taps.t0) / .6; taps.l.push((d - Math.round(d)) * 600); const left = 10 - taps.l.length; if (left > 0) { $('tapmsg').textContent = left + ' more'; return; }
+  const l = taps.l.slice(2).sort((a, b) => a - b), mid = (l[3] + l[4]) / 2; opt.offset = Math.round(Math.max(-150, Math.min(250, mid)) / 5) * 5; saveOpt(); sync(); $('tapmsg').textContent = 'Set to ' + (opt.offset > 0 ? '+' : '') + opt.offset + ' ms. Keep tapping to try again.'; taps.l = [];
+}
 let bindEl = null; // waiting for a key
 function startBinding(b) { stopBinding(); bindEl = b; on.binding = true; b.querySelector('b').textContent = 'Press a key'; b.classList.add('wait'); }
 function stopBinding() { if (!bindEl) return; bindEl.classList.remove('wait'); bindEl = null; setTimeout(() => on.binding = false); sync(); }

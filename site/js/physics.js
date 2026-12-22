@@ -5,9 +5,10 @@ import { T } from './config.js';
 import { G, V, clamp, damp, rnd, turnGap, TAU } from './state.js';
 import { W, surf, arcLen, frame, phiOfX, heightAt, curlAt } from './wave.js';
 import { hero, parts } from './world.js';
-import { points, bank, pop, wipe, heal, layFlock, nextStage, canTransfer } from './rules.js';
+import { points, bank, pop, wipe, heal, nextStage, canTransfer } from './rules.js';
 import { opt } from './settings.js';
 import { fx } from './audio.js';
+import { startPhrase, endPhrase } from './rhythm.js';
 
 const _a = V(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
 export function orient(f, up) {
@@ -95,7 +96,7 @@ function faceTricks(dt) {
 // ---------- leaving the water ----------
 function toAir(vx, vy) {
   const S = G.S; S.mode = 'air'; S.x = S.pos.x + S.normal.x * .4; S.y = S.pos.y + S.normal.y * .4; S.vx = vx; S.vy = vy; S.fz = Math.max(30, S.fz);
-  S.airT = S.airTop = S.spin = S.flip = S.spinV = S.flipV = S.spinN = S.flipN = 0; S.chain = 0; S.lunge = null; S.lastCut = ''; S.arm = T.arm + S.perk.arm; S.charge = 0; S.prime = 0; S.held = false; S.small = false; S.transfer = false; S.compV += 5;
+  S.airT = S.airTop = S.spin = S.flip = S.spinV = S.flipV = S.spinN = S.flipN = 0; S.chain = 0; S.arm = T.arm + S.perk.arm; S.charge = 0; S.prime = 0; S.held = false; S.small = false; S.transfer = false; S.compV += 5;
 }
 function hop() { const S = G.S, c = S.charge; toAir(S.tan.x * S.vs + S.normal.x * 9, S.tan.y * S.vs + S.normal.y * (13 + 13 * c)); S.small = true; hero.play('launch'); fx.spray(); }
 function launch() {
@@ -103,14 +104,14 @@ function launch() {
   const over = I.y > 0 && canTransfer() && !S.final; toAir(5, vy);
   if (S.final === 'ready') { S.final = 'up'; S.vy = 125; S.fz = 60; pop('Goodbye, water', 1); }
   if (over) { S.transfer = true; S.vy = Math.max(S.vy, 52); S.seen.transfer = 1; }
-  S.seen.launch = 1; S.shake = .5; hero.play('launch'); fx.launch(vy / 90); layFlock();
+  S.seen.launch = 1; S.shake = .5; hero.play('launch'); fx.launch(vy / 90); if (!S.final) startPhrase();
   parts.burst(S.pos, 60, 22, 1.5, 1, 0, V(5, 18, -S.fz * .75));
 }
 
 // ---------- in the air ----------
 export function fly(dt) {
   const { S, I } = G; S.airT += dt;
-  if (S.lunge) lungeStep(dt); else {
+  {
     const tuck = I.jump && S.airT > .25; S.tuck = damp(S.tuck, tuck ? 1 : 0, 10, dt);
     const g = (S.final === 'up' ? 13 : T.airG) * (1 + .3 * S.tuck);
     S.vy -= g * dt; S.y += S.vy * dt; S.x += S.vx * dt; S.z -= S.fz * dt;
@@ -127,7 +128,7 @@ export function fly(dt) {
   S.pos.set(S.x, S.y, S.z); S.airTop = Math.max(S.airTop, S.y - heightAt(S.z)); if (!S.final) S.stats.air = Math.max(S.stats.air, S.airTop);
   S.q.slerp(orient(V(clamp(S.vx, -30, 30) * .5, clamp(S.vy, -45, 45) * .5, -S.fz), V(clamp(S.vx * .012, -.4, .4), 1, 0)), 1 - Math.exp(-5 * dt));
   hero.g.quaternion.copy(S.q); hero.g.rotateY(S.spin); hero.g.rotateX(S.flip);
-  if (!S.lunge && S.vy < 0 && S.final !== 'up') {
+  if (S.vy < 0 && S.final !== 'up') {
     if (S.transfer) { const w = W.left; if (S.x < w.ox + w.a * 1.6) { if (S.y <= surfaceY(S.x, S.z, w) + .1) { nextStage(); land(); } } else if (S.y < 4) S.y = 4; }
     else if (S.y <= surfaceY(S.x, S.z) + .1) land();
   }
@@ -146,15 +147,9 @@ function countTricks() {
   if (Math.abs(S.flip - S.flipN) > 5.9) { const b = S.flip > S.flipN; S.flipN += Math.sign(S.flip - S.flipN) * TAU; S.flipped = 1; points(250, b ? 'Backflip' : 'Front flip', b ? 'bf' : 'ff'); }
   if (S.spun && S.flipped) S.stats.both = true;
 }
-function lungeStep(dt) { // accelerate into the target so the blade arrives with the body
-  const S = G.S, l = S.lunge, p = l.b.p; l.t += dt / T.lunge; const k = Math.min(1, l.t), e = k * k * (2.2 - 1.2 * k), gap = l.big ? 10 : 2.6;
-  S.x = l.x + (p.x + (l.x > p.x ? 1.3 : -1.3) - l.x) * e; S.y = l.y + (p.y - 1.2 - l.y) * e; S.z = l.z + (p.z + gap - l.z) * e;
-  if (k >= 1) { S.lunge = null; l.done(); }
-}
-
 // ---------- coming back ----------
 export function land() {
-  const S = G.S; S.phi = clamp(phiOfX(S.x), -.9, 1.3); surf(S.phi, S.z, S.pos); frame(S.phi, S.z, S.tan, S.normal); S.spun = S.flipped = 0;
+  const S = G.S; endPhrase(); S.phi = clamp(phiOfX(S.x), -.9, 1.3); surf(S.phi, S.z, S.pos); frame(S.phi, S.z, S.tan, S.normal); S.spun = S.flipped = 0;
   const off = Math.max(turnGap(S.flip, TAU), turnGap(S.spin, Math.PI)); if (off > T.tol && !S.small) return wipe('land');
   // the wave takes whatever hits it square on; the rest becomes speed. Steep landings are fast.
   const vs = S.vx * S.tan.x + S.vy * S.tan.y, hit = -(S.vx * S.normal.x + S.vy * S.normal.y);

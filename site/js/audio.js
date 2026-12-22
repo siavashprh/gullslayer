@@ -84,7 +84,10 @@ function pluck(t, f, v, d = .9) { const o = ac.createOscillator(), o2 = ac.creat
 
 export const fx = new Proxy({
   slash() { hiss(ac.currentTime, 'bandpass', 5200, 900, .5, .16, 1.4); },
-  hit(n) { n = Math.min(n, 9); const t = ac.currentTime; hiss(t, 'highpass', 2500, 5000, .4, .1); drum(t, 120, .5, .16); pluck(t, note(5 + n), .32); if (n > 2) pluck(t + .03, note(8 + n), .15); },
+  tick() { hiss(ac.currentTime, 'bandpass', 1900, 1500, .13, .035, 6); },
+  dull() { const t = ac.currentTime; drum(t, 95, .4, .1); hiss(t, 'lowpass', 700, 250, .25, .08); },
+  perfect(n) { const t = ac.currentTime; pluck(t, note(10 + Math.min(n, 12) % 13), .2, .9); hiss(t, 'highpass', 6500, 9000, .14, .12); },
+  hit(n, q = 1) { n = Math.min(n, 9); const t = ac.currentTime; hiss(t, 'highpass', 2500, 5000, .4, .1); drum(t, 120, .5, .16); pluck(t, note(5 + n), .32); if (n > 2) pluck(t + .03, note(8 + n), .15); },
   dive() { water('splash', .5, { rate: rand(1.3, 1.7), pan: rand(-.5, .5) }); },
   whale() { water('crash', .9, { rate: .7, pan: .6, at: 0 }); water('splash', .8, { rate: .5, pan: .6 }); },
   lantern(n) { pluck(ac.currentTime, note(5 + n % 10), .11, .45); },
@@ -109,7 +112,11 @@ export const fx = new Proxy({
 }, { get: (o, k) => (...a) => { if (ac && (ac.state === 'running' || offline)) try { o[k](...a); } catch { } } });
 
 // Sequencer: taiko plus sparse strings, denser as the run escalates.
-let next = 0, step = 0;
+let next = 0, step = 0, pace = .144;
+export const tempo = level => 104 + level * 9;
+// where the player hears the music to be, in quarter notes; null while it isn't playing
+export function beatNow() { if (!ac || ac.state !== 'running' || next < ac.currentTime - .2) return null; return (step - (next - ac.currentTime + (ac.outputLatency || ac.baseLatency || 0)) / pace) / 4; }
+export const click = at => { if (ac) { drum(at, 190, .7, .1); } }; export const now = () => ac ? ac.currentTime - (ac.outputLatency || ac.baseLatency || 0) : 0;
 const BIG = [1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0], BIG2 = [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0], RIM = [0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1];
 const MEL = [5, null, null, 7, null, 8, null, null, 7, null, 5, null, 3, null, null, null, 5, null, 8, null, 10, null, null, 8, 7, null, null, 6, 5, null, null, null];
 export function music(level) {
@@ -120,6 +127,6 @@ function bars(level) {
   while (next < t + .14) {
     const s = step % 16, v = .3 + level * .07; if ((level > 1 ? BIG2 : BIG)[s]) drum(next, 58, v + .12, .4); if (level > 0 && RIM[s]) drum(next, 190, v * .35, .08);
     if (level > 2 && s % 2) hiss(next, 'highpass', 6000, 7000, .05, .04); const m = MEL[step % 32]; if (m != null && (level > 0 || step % 64 < 32)) pluck(next, note(m - (level > 2 ? 0 : 5) + 5) / (level > 2 ? 1 : 2), .13, .8);
-    next += 60 / (104 + level * 9) / 4 * 1.0; step++;
+    pace = 60 / tempo(level) / 4 / (opt.speed / 100); next += 60 / tempo(level) / 4 / (opt.speed / 100); step++;
   }
 }

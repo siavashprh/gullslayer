@@ -5,7 +5,8 @@ import { W, U, surf, phiOfX, heightAt } from './wave.js';
 import { hero, parts, strokes, wake, birds, boss, fish, whale, post, view, resize, render, resetWaves, syncWaves, palette, cam, setDetail, frameFor } from './world.js';
 import { readInput, clear, on, rumble } from './input.js';
 import { ride, fly, speed } from './physics.js';
-import { swordStep, moveBirds, threats } from './combat.js';
+import { swordStep, moveBirds, threats, spawn } from './combat.js';
+import { beatStep, beatLock, phraseStep, beat, noteRings } from './rhythm.js';
 import { bossStep, bandUniform, startBoss, bossThreat } from './boss.js';
 import { stageStep, moveProps, nextStage, bank, clearProps, runTarget } from './rules.js';
 import { camStep, camReset, camDress } from './camera.js';
@@ -18,7 +19,7 @@ import * as snd from './audio.js';
 const $ = id => document.getElementById(id), _s = V();
 
 function reset() {
-  G.S = freshState(); W.t = 0; const lv = LEVEL[G.mode === 'play' ? opt.level : 'normal']; Object.assign(G.S, { hp: lv.hp, maxHp: lv.hp, gap: lv.gap, pts: lv.pts }); resetWaves(); palette(STAGES[0], 1); U.uStars.value = 0; const S = G.S; surf(S.phi, 0, S.pos); camReset(); wake.h.length = 0; hero.a = null;
+  G.S = freshState(); W.t = 0; const lv = LEVEL[G.mode === 'play' ? opt.level : 'normal']; Object.assign(G.S, { spawn, hp: lv.hp, maxHp: lv.hp, gap: lv.gap, pts: lv.pts }); resetWaves(); palette(STAGES[0], 1); U.uStars.value = 0; const S = G.S; surf(S.phi, 0, S.pos); camReset(); wake.h.length = 0; hero.a = null;
   for (const b of birds) { b.alive = false; b.g.visible = false; b.wait = rnd(0, 1.5); } boss.g.visible = false; clearProps(); whale.visible = false; for (const f of fish.l) { f.on = false; f.g.visible = false; }
 }
 function tumble(dt) {
@@ -34,7 +35,7 @@ export function step(real) {
   // body spring: every landing, pump and g-load passes through the knees
   S.compV += (-S.comp * 190 - S.compV * 15) * dt; S.comp = clamp(S.comp + S.compV * dt, -.8, .4);
   stageStep(dt); if (S.mode === 'wave') ride(dt); else if (S.mode === 'air') fly(dt); else tumble(dt);
-  swordStep(real, dt); moveBirds(dt); moveProps(dt); bossStep(dt); if (S.mode === 'air') S.pos.set(S.x, S.y, S.z);
+  beatStep(real); S.punch -= real; phraseStep(); swordStep(real, dt); moveBirds(dt); moveProps(dt); bossStep(dt); if (S.mode === 'air') S.pos.set(S.x, S.y, S.z);
 
   hero.g.position.copy(S.pos); hero.update(dt, { mode: S.mode, crouch: G.I.jump, steer: S.mode === 'wave' ? S.steer : 0, comp: S.comp, load: S.mode === 'wave' ? S.load : 0, tuck: S.tuck, vy: S.vy, tube: S.inTube, stum: S.stum > 0, tumble: S.mode === 'wipe' ? S.wipeT : 0 });
   hero.after(dt, S.pos); hero.g.visible = !(S.safe > 0 && S.time > 2 && S.mode !== 'wipe' && Math.floor(S.time * 14) % 2);
@@ -45,7 +46,7 @@ export function step(real) {
   if (S.final === 'up') U.uStars.value = Math.min(1, U.uStars.value + dt * .4);
   if (S.stage === 1 || S.stage === 3 && !S.final) { S.boltT -= dt; if (S.boltT < 0) { S.boltT = rnd(4, 9); U.uBolt.value = 1; U.uSeed.value = Math.random(); } } U.uBolt.value = Math.max(0, U.uBolt.value - real * 2.6);
   if (dressing()) camDress(real); else camStep(real, dt);
-  const fast = clamp((speed(S) - 45) / 45, 0, 1), p = post.uniforms, calm = !opt.flash; p.uSpeed.value = calm ? 0 : damp(p.uSpeed.value, S.lunge ? 1 : S.mode === 'wave' ? fast * .9 : S.vy < -30 ? .6 : 0, 6, real);
+  const fast = clamp((speed(S) - 45) / 45, 0, 1), p = post.uniforms, calm = !opt.flash; p.uSpeed.value = calm ? 0 : damp(p.uSpeed.value, S.mode === 'wave' ? fast * .9 : S.vy < -30 ? .6 : 0, 6, real);
   S.flash = Math.max(0, S.flash - real * 2.2); p.uFlash.value = calm ? 0 : S.flash; snd.ambience({ speed: fast + .15, up: clamp(S.phi, 0, 1), load: S.load, slip: Math.abs(S.slip), steer: S.steer, air: S.mode === 'air', height: Math.max(0, S.pos.y - heightAt(S.z)), fall: S.vy, tube: S.inTube, quiet: G.mode !== 'play' }); if (G.mode === 'play') snd.music(STAGES[S.stage].mus);
 
   if (G.mode === 'play') { if (S.final === 'up' && S.vy < 6) finish('won'); else if (S.over === 'escape' && S.mode === 'wave') finish('escape'); else if (S.over === 'drown' && S.wipeT > 1.6) finish('drown'); }
@@ -69,11 +70,11 @@ let last = performance.now(), slow = 0;
 let fN = 0, fT = 0; const fps = raw => { $('fps').hidden = !opt.fps; fN++; fT += raw; if (fT > .5) { $('fps').textContent = Math.round(fN / fT) + ' fps'; fN = fT = 0; } };
 function loop(now) {
   requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; if (G.mode !== 'play') menuPad(); if (G.mode === 'paused' || document.hidden) return;
-  fps(raw); const dt = clamp(raw, .001, .05) * (G.mode === 'play' ? opt.speed / 100 : 1), n = Math.ceil(dt / .0125), mode = G.mode; for (let i = 0; i < n && G.mode === mode; i++) step(dt / n);
-  if (G.mode !== 'play' && (G.S.stage > 1 || G.S.over) && !G.S.final) reset(); frameFor(G.mode === 'title'); render(); hud();
+  fps(raw); const dt = clamp(raw, .001, .05) * (G.mode === 'play' ? opt.speed / 100 : 1), n = Math.ceil(dt / .0125), mode = G.mode; if (mode === 'play') beatLock(raw, dt); for (let i = 0; i < n && G.mode === mode; i++) step(dt / n);
+  if (G.mode !== 'play' && (G.S.stage > 1 || G.S.over) && !G.S.final) reset(); frameFor(G.mode === 'title'); if (!window.__NODRAW) render(); hud();
   // draw fewer pixels on slow machines
   if (opt.picture !== 'auto') return; if (raw > .021 && raw < .2) slow++; else slow = Math.max(0, slow - .5); if (slow > 70 && view.dpr > .65) { view.dpr = Math.max(.65, view.dpr * .8); slow = 0; resize(); }
 }
 reset(); G.bot = title; $('load').hidden = true; openMenu('title'); setTimeout(snd.prepare, 400);
-window.game = { G, T, W, step, render, hud, begin, reset, makeBot, threats, bossThreat, startBoss, nextStage, runTarget, whale, birds, boss, cam, hero };
+window.game = { rings: noteRings, G, T, W, step, render, hud, begin, reset, makeBot, threats, bossThreat, startBoss, nextStage, runTarget, beat, beatNow: snd.beatNow, whale, birds, boss, cam, hero };
 if (!window.__TEST) requestAnimationFrame(loop);

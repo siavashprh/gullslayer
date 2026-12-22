@@ -10,7 +10,8 @@ Run it: `npm start` (any static server pointed at `site` works too).
 | `site/js/config.js` | Every tuning number, the stages, goals and sashes. Start here |
 | `site/js/wave.js` | The wave shape (shared by physics and shaders), sky, sea, ink and paper pass |
 | `site/js/physics.js` | Surfing, launching, flying, landing |
-| `site/js/combat.js` | Sword, deflects, gulls and who attacks when |
+| `site/js/rhythm.js` | The beat clock, phrases of gulls, and the timing judgement |
+| `site/js/combat.js` | Cuts and deflects on the water, gull behaviour, who attacks when |
 | `site/js/boss.js` | The albatross |
 | `site/js/rules.js` | Score, breath, stages, gates and boats |
 | `site/js/actors.js` | Models, poses and the animation library |
@@ -18,7 +19,8 @@ Run it: `npm start` (any static server pointed at `site` works too).
 | `site/js/menu.js`, `settings.js` | Main menu, pause and settings, by mouse, keys, touch or gamepad |
 | `site/js/bot.js` | Plays the title screen and the tests |
 
-Tests (Python, Playwright, `npm i` first) run with `npm test`. `tests/play.py` plays full runs as a masher and as a skilled player.
-The masher should drown and the skilled one should win.
+Tests (Python, Playwright, `npm i` first) run with `npm test`. `tests/play.py` plays full runs as a masher and at three levels
+of timing. The masher should drown, and flow should grow with accuracy.
 `tests/gates.py` measures how ridable the gate lines are at different reaction times, `tests/menu.py` walks every menu
-route, and `tests/sound.py` renders the sea offline and prints its levels.
+route, `tests/sync.py` measures how closely
+the rings follow the music, and `tests/sound.py` renders the sea offline and prints its levels.

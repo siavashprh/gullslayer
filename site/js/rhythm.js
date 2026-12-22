@@ -35,7 +35,7 @@ const windows = () => { const S = G.S, k = DEFLECT[opt.deflect] * S.perk.window 
 const LIFT = [6, 5, 3, 1, -1, -3, -4, -6]; // the first cuts throw you up, the last ones let you down
 export function startPhrase() { const S = G.S; S.ph = { notes: [], next: Math.ceil(beat.pos + .7 / beat.spb), pat: [], hits: 0, perfect: 0, miss: 0 }; for (const b of birds) if (b.alive && (b.st === 'tell' || b.st === 'dive')) { b.st = 'fly'; b.home = { x: b.p.x, y: b.p.y + 12, rz: 40 }; } feed(); }
 export function endPhrase(quiet) {
-  const S = G.S, p = S.ph; if (!p) return; if (p.hold) letGo(p, true); S.ph = null; for (const n of p.notes) release(n);
+  const S = G.S, p = S.ph; if (!p) return; if (p.hold) letGo(p, true); S.ph = null; for (const n of p.notes) release(n); if (!quiet && p.hits >= 4 && S.mode === 'air') hero.play('flick', .32);
   if (!quiet && p.hits >= 5 && !p.miss) { snap('phrase', p.hits, 0); const all = p.perfect === p.hits; points(all ? 2500 : 900, all ? 'Perfect phrase' : 'Full phrase', ''); if (all) { S.stats.phrases++; heal(); } }
 }
 function release(n) { const b = n.b; if (n.hold) { b.alive = false; b.st = 'gone'; b.g.visible = false; return; } if (!n.boss && b.st === 'note') { b.st = 'fly'; b.t = 0; b.home = { x: b.p.x + rnd(-15, 15), y: b.p.y + 14, rz: 50 }; } }
@@ -106,7 +106,7 @@ function answer(n, dir, q, word, note) {
     S.stats.deflects++; S.seen.parry = 1; fx.parry(n.boss); hero.play('deflect'); parts.burst(at, 20, 28, .8, .4, 4, V(0, 3, -S.fz)); points(200 * worth, '', ''); if (n.boss) bossDeflect(q); else { kill(b, 'up', true); if (q === 2 && ++S.focus >= S.perk.heal) { S.focus = 0; heal(); } }
   } else if (n.boss) { hero.play(S.B.st === 'stun' ? 'thrust' : dir, 0, .24); S.x += (at.x - S.x) * .2; bossCut(dir, q, word === 'Blocked'); }
   else {
-    hero.play(dir, 0, .24); S.x += (at.x - S.x) * .4; S.y += (at.y - 3 - S.y) * .3; strokes.add(at, dir, [5, 7, 10.5][q], -S.fz);
+    hero.play(dir, 0, .24, Math.sign(n.at.x)); S.x += (at.x - S.x) * .4; S.y += (at.y - 3 - S.y) * .3; strokes.add(at, dir, [5, 7, 10.5][q], -S.fz);
     if (n.koi) { fx.hit(k, q); fx.sheathe && q === 2 && fx.perfect(S.flow); }
     else if (!q && b.type === 'armor' && b.hp > 1) { b.hp = 1; b.helm.visible = false; fx.clang(); release(n); points(40, '', ''); }
     else { const type = b.type; kill(b, dir, false, k, q); points({ gull: 100, armor: 260, bomber: 220, gold: 900 }[type] * worth, type === 'gold' ? 'Golden gull' : type === 'armor' && q ? 'Helmet splitter' : '', ''); if (type === 'gold') { S.stats.gold++; snap('gold'); S.arm = Math.min(S.armMax, S.arm + 2); heal(); } if (type === 'bomber') { S.vy = S.perk.blast > 1 ? 34 : 24; blast(at); } }

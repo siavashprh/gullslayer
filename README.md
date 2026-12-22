@@ -1,7 +1,8 @@
 # Gullslayer
 
 A 3D arcade surfing game drawn like a Hokusai woodblock print. Launch off the wave, chain sword cuts through gulls,
-deflect their dives, jump from wave to wave, and duel the albatross. Three.js, no build step, no asset files.
+deflect their dives, jump from wave to wave, and duel the albatross. Three.js, no build step, and no assets apart from the water, which is made from field recordings
+(`tools/water.py`; credits in `site/snd/CREDITS.md`).
 
 Run it: `npm start` (any static server pointed at `site` works too).
 
@@ -29,6 +30,7 @@ Run it: `npm start` (any static server pointed at `site` works too).
 Tests (Python, Playwright, `npm i` first) run with `npm test`. `tests/play.py` plays full runs as a masher and at three levels
 of timing. The masher should drown, and flow should grow with accuracy.
 `tests/tides.py` plays all five tides and times each step.
+`tests/anim.py` draws every sword swing frame by frame.
 `tests/deflect.py` presses at set distances from the beat and prints which count.
 `tests/gates.py` measures how ridable the gate lines are at different reaction times, `tests/menu.py` walks every menu
 route, `tests/sync.py` measures how closely

@@ -49,22 +49,49 @@ const POSES = {
   tuck: pose([.02, .5, .12], [.26, .92, 0], [.34, 1.27, -.14], [.5, 1.5, .62], [.5, .2, -.1], [.2, .8, .7]),
   stum: pose([-.12, .8, .2], [-.2, 1.4, .2], [-.28, 1.78, .22], [.5, 1.9, .75], [.35, 1.95, -.6], [.6, .8, .5])
 };
-// Cuts are described as an arc: the blade starts at v and swings a0 -> a1 about axis.
-// root spins the whole surfer and board, in turns. Contact always falls at t = HIT.
-const TURN = Math.PI * 2, HIT = .34, X = [1, 0, 0], Y = [0, 1, 0], F = [0, 0, -1];
-const arc = (axis, a0, a1, o = {}) => ({ axis: V(...axis).normalize(), a0, a1, v: V(...F), c: V(.1, 1.5, -.05), r: .82, root: [0, 0, 0], dur: .42, two: .8, lean: 0, ...o });
+// A cut is an arc for the hands, a0 behind to a1 beyond, passing the target at t = HIT.
+// Everything else follows from how a body throws a blade: hips lead, shoulders unwind after them,
+// the arm comes next, and the blade trails the arm, then whips past it.
+const TURN = Math.PI * 2, WIND = .16, HIT = .34, X = [1, 0, 0], Y = [0, 1, 0], F = [0, 0, -1];
+const arc = (axis, a0, a1, o = {}) => ({ axis: V(...axis).normalize(), a0, a1, v: V(...F), c: V(.1, 1.5, -.05), r: .82, root: [0, 0, 0], dur: .6, two: 1, lean: 0, lag: 1, sink: 1, ...o });
 const CUTS = {
-  side: [arc([0, 1, .12], -2.4, 2.7, { lean: .3 }), arc([.1, 1, -.2], 2.5, -2.8, { lean: -.3, two: .3 }), arc([0, 1, 0], -1.6, 3.4, { root: [0, 1, 0], dur: .5, two: .1 })],
-  up: [arc([1, .1, .15], -2, 2.2, { lean: -.2 }), arc([1, -.25, 0], -1.8, 2.6, { root: [1, 0, 0], dur: .54, two: .5 })],
-  down: [arc([1, .15, -.1], 2.5, -1.5, { two: 1 }), arc([1, 0, .1], 2.4, -2.2, { root: [-1, 0, 0], dur: .54, two: 1 })]
+  side: [
+    arc([.05, 1, .30], -2.3, 2.3, { lean: .25 }), // two hands, right to left, falling
+    arc([.05, 1, -.38], 2.4, -2.5, { lean: -.25, two: 0, lag: 1.25 }), // backhand, one arm thrown wide behind
+    arc([0, 1, .1], -1.7, 3.1, { root: [0, 1, 0], dur: .66, two: 1, lag: .7 }), // a whole turn behind it
+    arc([.1, 1, .75], -2.2, 2.0, { lean: .35, sink: 1.7 }), // from the shoulder down through the hip
+    arc([-.1, 1, -.8], 2.2, -2.2, { lean: -.3, two: 0, lag: 1.2, sink: .4 }) // and back up along the same line
+  ],
+  up: [
+    arc([1, .15, .25], -2.2, 2.0, { lean: -.15, sink: -1 }), arc([1, -.35, -.2], -2.0, 2.2, { two: 0, lag: 1.25, lean: .2, sink: -1.2 }),
+    arc([1, -.1, 0], -1.9, 2.3, { root: [1, 0, 0], dur: .68, lag: .7, sink: -.4 })
+  ],
+  down: [
+    arc([1, .1, -.1], 2.5, -1.35, { sink: 2 }), arc([1, .55, -.2], 2.4, -1.6, { sink: 1.6, lean: .25 }),
+    arc([1, 0, .1], 2.3, -1.9, { root: [-1, 0, 0], dur: .68, lag: .7, sink: 1.2 })
+  ]
 };
-const _a1 = V(), _a2 = V(), _a3 = V();
-const COIL = { side: { hr: V(.62, 1.5, .5), hl: V(.45, 1.55, .1), sw: V(.75, .18, .75) }, up: { hr: V(.5, .85, .55), hl: V(.45, 1.0, .1), sw: V(.1, -.55, .8) }, down: { hr: V(.3, 2.3, .3), hl: V(.22, 2.2, .05), sw: V(.05, .6, .85) } };
+const _a1 = V(), _a2 = V(), _a3 = V(), _u = V(0, 1, 0), hump = x => Math.sin(Math.max(0, Math.min(1, x)) * Math.PI), glide = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+const blank = () => ({ hr: V(), hl: V(), sw: V(), twist: 0, hipZ: 0, hipY: 0, chZ: 0, chX: 0, chY: 0, p: 0 });
+// the body at moment t of cut a, aimed yaw to the side
+function swing(a, t, yaw, o) {
+  const back = t < WIND ? glide(t / WIND) : 1, go = Math.max(0, Math.min(1, (t - WIND) / (HIT - WIND))), out = Math.max(0, (t - HIT) / .5), on = Math.min(1, out), dir = Math.sign(a.a1 - a.a0);
+  const thru = 1 - (1 - on) ** 2.7, ang = t < HIT ? a.a0 * (.88 + .12 * back) * (1 - go ** 2.1) : a.a1 * (thru + .05 * hump((out - .55) / .9)); // the last few degrees overshoot and settle
+  const lag = t < HIT ? hump((t - .07) / (HIT - .07)) * 1.0 + .25 * back * (1 - go) : -.5 * hump((t - HIT) / .34), blade = ang - dir * a.lag * lag;
+  const flat = Math.abs(a.axis.y), lead = t < WIND ? -back : t < HIT ? -1 + 1.45 * go ** 1.4 : .45 + .55 * glide(on * 1.5);
+  const d = _a1.copy(a.v).applyAxisAngle(a.axis, ang).applyAxisAngle(_u, yaw), reach = t < HIT ? .60 + .30 * go ** 2 : .90 - .26 * glide(on * 1.2);
+  o.sw.copy(a.v).applyAxisAngle(a.axis, blade).applyAxisAngle(_u, yaw).normalize(); o.hr.copy(a.c).addScaledVector(d, reach * a.r / .82); o.hr.x += .1;
+  // the other hand holds the end of the grip, or flies out behind as a counterweight
+  o.hl.copy(o.hr).addScaledVector(o.sw, -.2); if (a.two < 1) { _a2.copy(a.c).addScaledVector(d, -.62 * (.55 + .45 * go)); _a2.y += .10 + .25 * hump(on); o.hl.lerp(_a2, 1 - a.two); }
+  o.twist = dir * (flat * .95 + .15) * lead + yaw * .6 * Math.max(0, go); const hit = t < HIT ? go ** 2 : 1 - glide(on);
+  o.hipZ = -.20 * hit + .10 * back * (1 - go); o.hipY = -.13 * a.sink * hit - .05 * back * (1 - go) * Math.abs(a.sink); o.chZ = .20 * back * (1 - go) - .30 * hit; o.chY = o.hipY * 1.15 - .08 * (1 - flat) * hit; o.chX = a.lean * hit; o.p = t < HIT ? .5 * go ** 2 : .5 + .5 * thru; return o;
+}
 const KEYS = { // simple held moves: [pose offsets for right hand, left hand, blade direction, duration]
   parry: { hr: V(.32, 1.62, -.5), hl: V(.3, 1.78, -.72), sw: V(-.85, .55, -.35), dur: .3 },
   deflect: { hr: V(.55, 1.95, -.35), hl: V(.3, 1.6, -.6), sw: V(-.55, .9, -.5), dur: .36, kick: .5 },
   thrust: { hr0: V(.55, 1.45, .75), hr: V(.12, 1.62, -.88), hl: V(.3, 1.4, .4), sw: V(-.02, .04, -1), dur: .56, kick: -1.1, roll: 1 },
   snap: { hr: V(.75, 1.5, .7), hl: V(-.35, 1.0, -.85), sw: V(.8, .3, .6), dur: .45, kick: .3 },
+  flick: { hr: V(.72, 1.05, .15), hl: V(.3, 1.25, -.5), sw: V(.55, -.8, -.1), dur: .55, kick: .15 }, // shaking the blade clean
   salute: { hr: V(.5, 2.45, -.1), hl: V(.3, 1.3, -.8), sw: V(.35, 1, -.2), dur: .4, kick: -.25 },
   launch: { hr: V(.55, 2.5, .1), hl: V(.1, 2.4, -.5), sw: V(.1, 1, -.1), dur: .5 },
   stumble: { hr: V(.3, 2.0, .9), hl: V(.5, 2.0, -.4), sw: V(.3, .9, .8), dur: .6, kick: -.6 }
@@ -125,7 +152,7 @@ export class Surfer {
     this.pose = { hip: V(), chest: V(), head: V(), hr: V(), hl: V(), sw: V() };
     for (const k in this.pose) this.pose[k].copy(POSES.ride[k]); this.pv0 = V();
     this.setLook({ coat: { coat: C.indigo, leg: C.cream, belt: C.red }, hat: 'kasa', board: 'sun', blade: 'katana' });
-    this.a = null; this.t = 0; this.wait = 0; this.n = {}; this.lean = 0; this.sashC = new THREE.Color('#c63d28');
+    this.a = null; this.t = 0; this.wait = 0; this.n = {}; this.live = blank(); this.live.sw.set(0, 1, 0); this.o = blank(); this.o2 = blank(); this.lean = 0; this.sashC = new THREE.Color('#c63d28');
     // sash, a small rope in player space
     this.N = 11; this.rope = Array.from({ length: this.N }, (_, i) => V(0, 1.4, i * .5)); this.ropeV = this.rope.map(() => V());
     const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.N * 6), 3));
@@ -133,7 +160,7 @@ export class Surfer {
     this.sash = new THREE.Mesh(rg, new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: `void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, uniforms: { c: { value: this.sashC } }, fragmentShader: `uniform vec3 c;void main(){gl_FragColor=vec4(gl_FrontFacing?c:c*vec3(.74,.70,.80),1.);}` }));
     this.sash.frustumCulled = false;
     // blade trail
-    this.TN = 36; this.tr = Array.from({ length: this.TN }, () => [V(), V()]);
+    this.TN = 50; this.tr = Array.from({ length: this.TN }, () => [V(), V()]);
     const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.TN * 6), 3));
     const uv = []; for (let i = 0; i < this.TN; i++) uv.push(i / (this.TN - 1), 0, i / (this.TN - 1), 1);
     tg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
@@ -141,18 +168,18 @@ export class Surfer {
     this.trail = new THREE.Mesh(tg, brushMat()); this.trail.frustumCulled = false; this.trail.material.uniforms.k.value = 0;
   }
   // name is a cut direction, one of KEYS, or 'flourish'
-  play(name, wait = 0, from = 0) {
+  play(name, wait = 0, from = 0, side = 0) {
     const list = CUTS[name]; let a;
-    if (list) { const n = this.n[name] = ((this.n[name] ?? -1) + 1) % list.length; a = { ...list[n], cut: true }; }
-    else if (name === 'flourish') a = { ...arc([1, 0, .3], 0, 4 * Math.PI, { c: V(.55, 1.6, .1), r: .25, dur: .9, two: 0 }), soft: true };
+    if (list) { const n = this.n[name] = ((this.n[name] ?? -1) + 1) % list.length; a = { ...list[n], cut: true, yaw: -side * .5 }; }
+    else if (name === 'flourish') a = { axis: V(1, 0, .3).normalize(), a0: 0, a1: 4 * Math.PI, v: V(...F), c: V(.55, 1.6, .1), r: .25, dur: .9, two: 0, root: [0, 0, 0], lean: 0, soft: true };
     else a = { ...KEYS[name], key: true };
-    this.a = a; this.t = from; this.wait = wait; this.from = { hr: this.pose.hr.clone(), hl: this.pose.hl.clone(), sw: this.pose.sw.clone() };
+    this.a = a; this.t = from; this.wait = wait; const L = this.live; this.from = { t: from, hr: L.hr.clone(), hl: L.hl.clone(), sw: L.sw.clone(), twist: L.twist }; // each move grows out of the last
   }
   setLook({ coat, hat, board, blade }) {
     for (const m of [this.torso, this.skirt, this.armR[0], this.armL[0]]) m.material = ink(coat.coat); this.belt.material = ink(coat.belt); for (const m of [this.legF[0], this.legB[0]]) m.material = ink(coat.leg);
     for (const k in this.hats) this.hats[k].visible = k === hat; for (const k in this.blades) this.blades[k].visible = k === blade; this.deck.uniforms.k.value = DECKS[board]; this.tip.y = blade === 'nodachi' ? 2.5 : 1.95;
   }
-  get cutting() { return !!this.a?.cut && this.t > .1 && this.t < .74; }
+  get cutting() { return !!this.a?.cut && this.t > .19 && this.t < .7; }
   update(dt, st) {
     const tgt = st.stum ? POSES.stum : st.mode === 'air' ? (st.tuck > .5 ? POSES.tuck : st.vy > 22 ? POSES.rise : st.vy < -16 ? POSES.fall : POSES.hang) : st.crouch ? POSES.crouch : st.tube ? POSES.barrel : POSES.ride, P = this.pose, k = 1 - Math.exp(-dt * (st.mode === 'air' ? 9 : 12));
     for (const n in P) P[n].lerp(tgt[n], k);
@@ -164,34 +191,42 @@ export class Surfer {
     hl.y += Math.sin(c * 3.1) * .05; hr.y += Math.sin(c * 2.7 + 1) * .04; head.x += Math.sin(c * 1.3) * .02;
     // coil for the next cut: the wind-up tells you what is coming and when
     const nx = st.next; this.rdy = (this.rdy || 0) + (((nx && !this.a) ? Math.max(0, 1 - nx.left / .5) : 0) - (this.rdy || 0)) * (1 - Math.exp(-dt * 20));
-    if (this.rdy > .01 && nx) { const w = this.rdy * this.rdy * (3 - 2 * this.rdy), s = nx.side, R = nx.red ? KEYS.parry : nx.dir === 'up' ? COIL.up : nx.dir === 'down' ? COIL.down : COIL.side; const m = nx.red || nx.dir ? 1 : -s; _a1.copy(R.hr); _a2.copy(R.hl); _a3.copy(R.sw); if (!nx.red && !nx.dir) { _a1.x = .15 + _a1.x * m; _a3.x *= m; _a2.x = .15 + _a2.x * m; } hr.lerp(_a1, w); hl.lerp(_a2, w); sw.lerp(_a3, w).normalize(); chest.x += -s * .16 * w; chest.y -= .1 * w; hip.y -= .13 * w; head.x += s * .1 * w; }
+    let twist = 0; if (this.rdy > .01 && nx) {
+      const w = this.rdy * this.rdy * (3 - 2 * this.rdy), sd = nx.side;
+      if (nx.red) { hr.lerp(KEYS.parry.hr, w); hl.lerp(KEYS.parry.hl, w); sw.lerp(KEYS.parry.sw, w).normalize(); hip.y -= .1 * w; }
+      else { const name = nx.dir || 'side', l = CUTS[name], c = swing(l[((this.n[name] ?? -1) + 1) % l.length], WIND, -sd * .5, this.o2); hr.lerp(c.hr, w); hl.lerp(c.hl, w); sw.lerp(c.sw, w).normalize(); twist = c.twist * w; hip.z += c.hipZ * w; hip.y += c.hipY * w - .05 * w; chest.z += c.chZ * w; chest.y += c.chY * w; }
+      head.x += sd * .1 * w;
+    }
     const root = [0, 0, 0]; let kick = 0;
     if (this.a && (this.wait -= dt) <= 0) {
       const a = this.a; this.t = Math.min(1, this.t + dt / a.dur); const t = this.t, w = Math.min(1, t / .12) * (t > .78 ? (1 - t) / .22 : 1);
       if (a.key) {
         const e = Math.min(1, t / .22), e2 = 1 - (1 - e) ** 3, h = a.hr0 ? a.hr0.clone().lerp(a.hr, t < HIT * .6 ? 0 : Math.min(1, (t - HIT * .6) / (HIT * .4))) : a.hr; hr.lerp(h, e2 * w); hl.lerp(a.hl, e2 * w); sw.lerp(a.sw, e2 * w).normalize(); kick = (a.kick || 0) * Math.sin(t * Math.PI); if (a.roll) root[2] = a.roll * TURN * (t < HIT ? .5 * (t / HIT) ** 2 : .5 + .5 * (1 - (1 - (t - HIT) / (1 - HIT)) ** 3));
       } else {
-        // small wind-up, whip through the target, long follow-through
-        const e = a.soft ? t * t * (3 - 2 * t) : t < .1 ? -.05 * Math.sin(t / .1 * Math.PI / 2) : t < HIT ? -.05 + .57 * ((t - .1) / (HIT - .1)) ** 2 : .52 + .48 * (1 - (1 - (t - HIT) / (1 - HIT)) ** 3);
-        const d = a.v.clone().applyAxisAngle(a.axis, a.a0 + (a.a1 - a.a0) * e), at = a.c.clone().addScaledVector(d, a.r); at.x += .12; hr.lerp(at, w); hl.lerp(at.clone().add(V(0, -.12, .1)), w * a.two); sw.lerp(d, w).normalize();
-        for (let i = 0; i < 3; i++) root[i] = a.root[i] * Math.PI * 2 * Math.max(0, e); const push = Math.sin(Math.min(1, t / .7) * Math.PI); chest.z -= push * .22; hip.y -= push * .1; chest.x += a.lean * push; head.x += a.lean * push * .8;
+        if (a.soft) { const e = t * t * (3 - 2 * t), d = a.v.clone().applyAxisAngle(a.axis, a.a0 + (a.a1 - a.a0) * e), at = a.c.clone().addScaledVector(d, a.r); hr.lerp(at, w); sw.lerp(d, w).normalize(); }
+        else {
+          const o = swing(a, t, a.yaw || 0, this.o), q = 1 - glide((t - .70) / .30); hr.lerp(o.hr, q); hl.lerp(o.hl, q); sw.lerp(o.sw, q).normalize(); twist = o.twist * q; hip.z += o.hipZ; hip.y += o.hipY; chest.z += o.chZ; chest.y += o.chY; chest.x += o.chX; head.z += o.chZ * .7; head.y += o.chY; head.x += o.chX * .6;
+          for (let i = 0; i < 3; i++) root[i] = a.root[i] * TURN * o.p;
+        }
       }
       if (t >= 1) { this.a = null; root.fill(0); }
     }
+    // no jumps: the first instants of a move are drawn out of wherever the body really was
+    if (this.a && this.from) { const b = glide((this.t - this.from.t) / .09); if (b < 1) { hr.lerpVectors(this.from.hr, hr, b); hl.lerpVectors(this.from.hl, hl, b); sw.lerpVectors(this.from.sw, sw, b).normalize(); twist = this.from.twist + (twist - this.from.twist) * b; } }
+    this.live.hr.copy(hr); this.live.hl.copy(hl); this.live.sw.copy(sw); this.live.twist = twist;
     chest.z += kick * .3; head.z += kick * .42; hip.z += kick * .08;
     this.pv.rotation.set(root[0], root[1], root[2]);
     if (st.tumble) { const w = st.tumble * 9; hr.set(Math.sin(w) * .9, 1.6 + Math.cos(w * 1.3) * .5, .4); hl.set(-Math.sin(w * 1.1) * .9, 1.7 + Math.sin(w) * .5, -.4); }
     // the swordless hand never reaches further than the arm
     setBone(this.torso, hip, chest); setBone(this.skirt, hip.clone().add(V(0, -.34, .04 + (st.mode === 'air' ? .1 : 0))), hip.clone().add(V(0, .12, 0)));
     setBone(this.belt, hip.clone().add(V(0, .06, 0)), hip.clone().add(V(0, .18, 0)));
-    setBone(this.nape, chest.clone().lerp(head, -.12), head); this.head.position.copy(head); this.gaze = (this.gaze || 0) + (((nx ? -nx.side * .7 : -L * .5)) - (this.gaze || 0)) * (1 - Math.exp(-dt * 9)); this.head.rotation.set(-.12 - kick * .4, this.gaze, L * .3);
+    setBone(this.nape, chest.clone().lerp(head, -.12), head); this.head.position.copy(head); this.gaze = (this.gaze || 0) + (((nx ? -nx.side * .7 : this.a?.yaw ? this.a.yaw * 1.3 : -L * .5)) - (this.gaze || 0)) * (1 - Math.exp(-dt * 9)); this.head.rotation.set(-.12 - kick * .4, this.gaze, L * .3);
     const bend = V(.9, .3, -.2);
     ik(this.legF[0], this.legF[1], hip.clone().add(V(0, 0, -.13)), V(0, .2, -.55), .52, .55, bend);
     ik(this.legB[0], this.legB[1], hip.clone().add(V(0, 0, .13)), V(0, .2, .72), .52, .55, bend);
-    ik(this.armR[0], this.armR[1], chest.clone().add(V(.02, .02, .24)), hr, .46, .48, V(.2, -.6, .6));
-    ik(this.armL[0], this.armL[1], chest.clone().add(V(.02, .02, -.24)), hl, .46, .48, V(.2, -.6, -.6));
-    // blade stays in the hand even at full stretch
-    const sh = chest.clone().add(V(.02, .02, .24)), reach = hr.clone().sub(sh); if (reach.length() > .93) hr.copy(sh).addScaledVector(reach.normalize(), .93);
+    // shoulders turn with the cut; both hands stay on whatever they hold
+    const ct = Math.cos(twist), st_ = Math.sin(twist), shR = chest.clone().add(V(.02 * ct + .25 * st_, .02, .25 * ct - .02 * st_)), shL = chest.clone().add(V(.02 * ct - .25 * st_, .02, -.25 * ct - .02 * st_)), arm = (sh, h) => { const q = h.clone().sub(sh); if (q.length() > .93) h.copy(sh).addScaledVector(q.normalize(), .93); };
+    arm(shR, hr); arm(shL, hl); ik(this.armR[0], this.armR[1], shR, hr, .46, .48, V(.2, -.6, .6)); ik(this.armL[0], this.armL[1], shL, hl, .46, .48, V(.2, -.6, -.6));
     this.sword.position.copy(hr); this.sword.quaternion.setFromUnitVectors(UP, sw.normalize());
   }
   // seated, facing +x, both hands on a cup
@@ -214,14 +249,16 @@ export class Surfer {
     }
     const p = this.sash.geometry.attributes.position; for (let i = 0; i < this.N; i++) { const r = this.rope[i], w = .2 * (1 - i / this.N * .5); p.setXYZ(i * 2, r.x, r.y + w, r.z); p.setXYZ(i * 2 + 1, r.x + w * .4, r.y - w, r.z); }
     p.needsUpdate = true; this.sash.position.copy(pos);
-    const tip = this.sword.localToWorld(this.tip.clone()).sub(pos), base = this.sword.localToWorld(this.base.clone()).sub(pos);
-    if (slashing && !this.was) for (const q of this.tr) { q[0].copy(tip); q[1].copy(base); } // a new stroke starts clean
-    this.was = slashing; const t0 = this.tr[0][0].clone(), b0 = this.tr[0][1].clone(), d0 = t0.clone().sub(b0), d1 = tip.clone().sub(base), len = d1.length();
-    for (let s = 1; s <= 3; s++) { // round the arc off between frames
-      const last = this.tr.pop(), u = s / 3; last[1].copy(b0).lerp(base, u); last[0].copy(d0).lerp(d1, u).setLength(len).add(last[1]); this.tr.unshift(last);
+    // the blade's path, traced round the hand in small steps so a fast cut still leaves a clean curve
+    const hand = this.sword.localToWorld(V()).sub(pos), dir = this.sword.localToWorld(this.tip.clone()).sub(pos).sub(hand), len = dir.length(), put = (q, h, d) => { q[0].copy(h).addScaledVector(d, len); q[1].copy(h).addScaledVector(d, len * .56); }; dir.divideScalar(len || 1);
+    if (slashing) {
+      if (!this.was) { for (const q of this.tr) put(q, hand, dir); this.h0 = hand.clone(); this.d0 = dir.clone(); }
+      const N = 6, turn = Math.acos(Math.max(-1, Math.min(1, this.d0.dot(dir)))), ax = this.d0.clone().cross(dir); if (ax.lengthSq() < 1e-6) ax.set(0, 1, 0); ax.normalize();
+      for (let s = 1; s <= N; s++) { const last = this.tr.pop(); put(last, this.h0.clone().lerp(hand, s / N), this.d0.clone().applyAxisAngle(ax, turn * s / N)); this.tr.unshift(last); } this.h0.copy(hand); this.d0.copy(dir);
     }
+    this.was = slashing;
     const tp = this.trail.geometry.attributes.position; this.tr.forEach((q, i) => { tp.setXYZ(i * 2, q[0].x, q[0].y, q[0].z); tp.setXYZ(i * 2 + 1, q[1].x, q[1].y, q[1].z); });
-    tp.needsUpdate = true; this.trail.position.copy(pos); const u = this.trail.material.uniforms.k; u.value += ((slashing ? 1 : 0) - u.value) * Math.min(1, dt * 18); this.trail.visible = u.value > .05;
+    tp.needsUpdate = true; this.trail.position.copy(pos); const u = this.trail.material.uniforms.k; u.value += ((slashing ? 1 : 0) - u.value) * Math.min(1, dt * (slashing ? 40 : 14)); this.trail.visible = u.value > .05;
   }
 }
 
@@ -415,7 +452,7 @@ const _cp = V(), _ct = V(), _cn = V(), _cf = V(), _cs = V();
 export class Contact {
   constructor(scene, n = 110) {
     this.n = n; this.i = 0; this.r = []; const q = new THREE.PlaneGeometry(2, 2, 6, 6), g = new THREE.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.attributes.position); this.a = ['A', 'B', 'C'].map(k => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); g.setAttribute(k, a); return a; });
-    this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6,
+    this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -40,
       vertexShader: 'attribute vec4 A,B,C;varying vec2 v;varying float s,a;void main(){v=position.xy;s=B.w;a=C.w;vec3 n=normalize(cross(C.xyz,B.xyz));vec3 p=A.xyz+B.xyz*v.x+C.xyz*v.y+n*0.;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);if(A.w<=0.)gl_Position=vec4(9.);}',
       fragmentShader: `varying vec2 v;varying float s,a;void main(){float d=length(v),t=atan(v.y,v.x),w=.10*sin(t*5.+s*7.)+.07*sin(t*9.-s*13.)+.05*sin(t*17.+s*3.);vec3 c=vec3(.95,.91,.82);
         if(a<0.){float o=.86+w,i=.50+.8*w;if(d>o)discard;if(d<i&&sin(v.x*9.+s*5.)*sin(v.y*8.-s*3.)<.35)discard;if(d>o-.07)c=vec3(.55,.70,.78);} // clinging foam
@@ -424,7 +461,7 @@ export class Contact {
   }
   begin() { this.i = 0; }
   put(phi, z, w, along, across, seed, age = -1, turn = 0) {
-    if (this.i >= this.n) return; const i = this.i++ * 4, [A, B, C] = this.a.map(a => a.array); skin(phi, z, _cp, w); frame(phi, z, _ct, _cn, w); if (phi < 0) { _ct.set(-1, 0, 0); _cn.set(0, 1, 0); } _cp.addScaledVector(_cn, .10); _cf.set(0, 0, -1); if (turn) { _cs.copy(_ct); _ct.multiplyScalar(Math.cos(turn)).addScaledVector(_cf, -Math.sin(turn)); _cf.multiplyScalar(Math.cos(turn)).addScaledVector(_cs, Math.sin(turn)); }
+    if (this.i >= this.n) return; const i = this.i++ * 4, [A, B, C] = this.a.map(a => a.array); skin(phi, z, _cp, w); frame(phi, z, _ct, _cn, w); if (phi < 0) { _ct.set(-1, 0, 0); _cn.set(0, 1, 0); } _cp.addScaledVector(_cn, .30); _cf.set(0, 0, -1); if (turn) { _cs.copy(_ct); _ct.multiplyScalar(Math.cos(turn)).addScaledVector(_cf, -Math.sin(turn)); _cf.multiplyScalar(Math.cos(turn)).addScaledVector(_cs, Math.sin(turn)); }
     A.set([_cp.x, _cp.y, _cp.z, 1], i); B.set([_ct.x * across, _ct.y * across, _ct.z * across, seed], i); C.set([_cf.x * along, _cf.y * along, _cf.z * along, age], i);
   }
   ring(phi, z, size, w = W.cur, L = 1.1) { this.r.push({ phi, z, size, w, L, t: 0, s: Math.random() * 6 }); if (this.r.length > 24) this.r.shift(); }

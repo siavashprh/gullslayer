@@ -16,7 +16,7 @@ export const T = {
   // deflects
   window: .23, late: .14, windowMash: .12, tell: .95, dive: .42, // window and late: seconds before and after the beat that still count
   hp: 4, countersPerHeal: 3, rest: [24, 34, 46, 60, 75],
-  bossTime: 140, bossGuard: [0, 7, 6, 5], bossPosture: 36
+  bossTime: 175, bossGuard: [0, 7, 6, 5], bossPosture: 36
 };
 
 const wave = (o) => o;

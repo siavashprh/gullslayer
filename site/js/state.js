@@ -23,7 +23,7 @@ export const freshState = () => ({
   x: 0, y: 0, vx: 0, vy: 0, spin: 0, spinV: 0, flip: 0, flipV: 0, spinN: 0, flipN: 0, airT: 0, airTop: 0, transfer: false, tuck: 0,
   pos: V(), tan: V(-1, 0, 0), normal: V(0, 1, 0), q: new THREE.Quaternion(),
   hp: T.hp, maxHp: T.hp, gap: 1, pts: 1, safe: 1.5, wipeT: 0, stum: 0, arm: T.arm, armMax: T.arm, grit: 1, tide: 0, tight: 1, daily: false, chain: 0, cool: 0, punch: 0, kick: 0, key: 0, ink: 0, sp: null, split: 0, K: null, takoDone: false, omen: false, ph: null, flow: 0, target: null, atkT: 13, focus: 0,
-  parryT: 0, parryAge: 9, parryCool: 0,
+  healAt: 0, parryT: 0, parryAge: 9, parryCool: 0,
   score: 0, pend: 0, mult: 1, last: '', bankT: 0, cleanRow: 0,
   gateN: 0, gateT: -9, barrel: 0, inTube: false, lipT: 0, topTh: 0, topT: 0,
   open: 0, wakeZ: 0, shake: 0, flash: 0, band: { x: 0, on: 0, t: 0, hit: 0 }, B: null, final: '', over: false, boltT: 5,

@@ -43,7 +43,8 @@ export function wipe(why) {
   S.mode = 'wipe'; S.wipeT = 0; S.target = null; S.transfer = false; S.shake = 1; S.stum = 0; S.chain = 0; fx.wipe(); parts.burst(S.pos, 90, 24, 2, 1.3, 0, V(0, 14, -S.fz * .5)); lose(1); S.charge = S.prime = 0; if (why !== 'drown') breath();
   shout(S.over ? 'Drowned' : 'Wipeout', { land: 'Let go of the keys earlier to level out', boat: 'Cut the boats before you reach them', gust: 'Get off the red stripe', close: 'The wave closed on you', drown: '' }[why]);
 }
-export function heal(n = 1) { const S = G.S; if (S.hp < S.maxHp) { S.hp = Math.min(S.maxHp, S.hp + n); pop('Second wind', 1); fx.bank(); } }
+// a breath takes time to come back, longer on every tide. Slaying something big always gives one.
+export function heal(n = 1, sure) { const S = G.S; if (S.hp < S.maxHp && (sure || S.time > S.healAt)) { S.healAt = S.time + T.rest[Math.min(4, S.tide)]; S.hp = Math.min(S.maxHp, S.hp + n); pop('Second wind', 1); fx.bank(); } }
 
 // ---------- waves worth jumping to ----------
 export const canTransfer = () => { const S = G.S; return !takoBusy() && W.left.rise > .92 && !W.left.sink && (S.stage < 3 || !!S.B) && !S.final; };

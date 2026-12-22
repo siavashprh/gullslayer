@@ -322,9 +322,11 @@ export class Particles {
     this.A = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.B = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); g.setAttribute('A', this.A); g.setAttribute('B', this.B); g.instanceCount = n;
     this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({
       side: THREE.DoubleSide,
-      vertexShader: `attribute vec4 A;attribute vec3 B;varying vec2 v;varying float k,r;void main(){v=position.xy*2.;k=B.x;r=B.z;float c=cos(B.y),s=sin(B.y);vec2 q=mat2(c,s,-s,c)*position.xy*A.w;vec4 p=viewMatrix*vec4(A.xyz,1.);p.xy+=q;gl_Position=projectionMatrix*p;if(A.w<=0.)gl_Position=vec4(9.);}`,
-      fragmentShader: `varying vec2 v;varying float k,r;void main(){float d=length(v);vec3 c=vec3(.95,.91,.82);
-        if(k<.5){if(d>1.)discard;}
+      vertexShader: `attribute vec4 A;attribute vec3 B;varying vec2 v;varying float k,r,big;void main(){v=position.xy*2.;k=B.x;r=B.z;float c=cos(B.y),s=sin(B.y);vec4 p=viewMatrix*vec4(A.xyz,1.);float w=A.w;big=0.;if(k<.5){big=step(.62,w);w=min(w*(1.+.75*big),-p.z*mix(.022,.062,big));}vec2 q=mat2(c,s,-s,c)*position.xy*w;p.xy+=q;gl_Position=projectionMatrix*p;if(A.w<=0.)gl_Position=vec4(9.);}`,
+      fragmentShader: `varying vec2 v;varying float k,r,big;void main(){float d=length(v);vec3 c=vec3(.95,.91,.82);
+        if(k<.5){if(big<.5){if(d>1.)discard;}else{ // foam: a knot of curled fingers, thinning as it falls apart
+          float age=k*2.,a=atan(v.y,v.x)+d*1.5,n=3.+floor(mod(r,2.)),f=abs(sin(a*n*.5+r)),e=.5+.48*pow(1.-f,.7)*(1.-.4*sin(a+r*2.))-.3*age;if(d>e)discard;
+          if(d<e-.2&&d>.16+age*.2&&f>.5)c=vec3(.62,.76,.82);}}
         else if(k<1.5){if(abs(v.y)>.34*(1.-v.x*v.x))discard;if(abs(v.y)<.04)c=vec3(.45,.53,.6);}
         else{float a=atan(v.y,v.x);float e=.62+.2*sin(a*5.+r*9.)+.17*sin(a*11.+r*31.);if(d>e)discard;c=k<2.5?vec3(.08,.13,.23):k<3.5?vec3(.78,.24,.16):vec3(.86,.62,.2);}
         gl_FragColor=vec4(c,1.);}`
@@ -332,7 +334,7 @@ export class Particles {
   }
   add(p, v, s, L, kind = 0, g = 18) { const d = this.d[this.i++ % this.n]; d.p.copy(p); d.v.copy(v); d.s = s; d.L = L; d.t = 0; d.k = kind; d.g = g; d.r = Math.random() * 6; d.w = (Math.random() - .5) * 8; }
   burst(p, n, sp, s, L, kind, bias, g) { const v = V(); for (let i = 0; i < n; i++) { v.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).normalize().multiplyScalar(sp * (.3 + Math.random())); if (bias) v.add(bias); this.add(p, v, s * (.4 + Math.random()), L * (.6 + Math.random() * .7), kind, g); } }
-  update(dt) { const A = this.A.array, B = this.B.array; this.d.forEach((d, i) => { if (d.t < 1) { d.t += dt / d.L; d.v.y -= d.g * dt; if (d.k === 1) d.v.multiplyScalar(1 - dt * 1.2); d.p.addScaledVector(d.v, dt); d.r += d.w * dt * (d.k === 1 ? 1 : 0); const f = Math.max(0, 1 - Math.max(0, d.t) ** 3); A[i * 4] = d.p.x; A[i * 4 + 1] = d.p.y; A[i * 4 + 2] = d.p.z; A[i * 4 + 3] = d.t >= 1 ? 0 : d.s * f; B[i * 3] = d.k; B[i * 3 + 1] = d.r; B[i * 3 + 2] = i % 7; } else A[i * 4 + 3] = 0; }); this.A.needsUpdate = this.B.needsUpdate = true; }
+  update(dt) { const A = this.A.array, B = this.B.array; this.d.forEach((d, i) => { if (d.t < 1) { d.t += dt / d.L; d.v.y -= d.g * dt; if (d.k === 1) d.v.multiplyScalar(1 - dt * 1.2); d.p.addScaledVector(d.v, dt); d.r += d.w * dt * (d.k === 1 ? 1 : 0); const f = Math.max(0, 1 - Math.max(0, d.t) ** 3); A[i * 4] = d.p.x; A[i * 4 + 1] = d.p.y; A[i * 4 + 2] = d.p.z; A[i * 4 + 3] = d.t >= 1 ? 0 : d.s * f; B[i * 3] = d.k || Math.min(.48, Math.max(0, d.t) * .48); B[i * 3 + 1] = d.r; B[i * 3 + 2] = i % 7; } else A[i * 4 + 3] = 0; }); this.A.needsUpdate = this.B.needsUpdate = true; }
 }
 
 export class Wake { // foam ribbon left on the face

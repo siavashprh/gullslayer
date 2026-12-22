@@ -11,12 +11,12 @@ if __name__=='__main__':
         s=st(); ok=all(w in s for w in want); print('ok ' if ok else 'BAD',k,s); 
         if not ok: errs.append(k)
     q=lambda js: pg.evaluate(js)
-    key('ArrowDown',['title','How to play']); key('Enter',['how']); key('Escape',['home','How to play']); key('ArrowDown',['Wardrobe']); key('Enter',['wardrobe']); key('ArrowRight',['wardrobe']); key('Escape',['home','Wardrobe'])
-    key('ArrowDown',['Settings'],2); key('Enter',['settings','Sound']); key('Enter',['sound']); pg.keyboard.press('ArrowLeft'); assert q("+document.querySelector('#r-volume').value")==75
+    key('ArrowDown',['title']); key('ArrowDown',['title','How to play']); key('Enter',['how']); key('Escape',['home','How to play']); key('ArrowDown',['Wardrobe']); key('Enter',['wardrobe']); key('ArrowRight',['wardrobe']); key('Escape',['home','Wardrobe'])
+    key('ArrowDown',['Album']); key('Enter',['album']); key('Escape',['home','Album']); key('ArrowDown',['Settings'],2); key('Enter',['settings','Sound']); key('Enter',['sound']); pg.keyboard.press('ArrowLeft'); assert q("+document.querySelector('#r-volume').value")==75
     pg.click('[data-page=sound] [data-mute=music]'); assert q("document.querySelector('#r-musicv').textContent")=='Muted'; pg.keyboard.press('m'); assert q("[...document.querySelectorAll('[data-mute=volume]')].every(b=>b.getAttribute('aria-pressed')==='true')"); pg.keyboard.press('m'); pg.keyboard.press('ArrowDown')
     key('Escape',['settings','Sound']); pg.click('[data-go=controls]'); pg.click('[data-bind=slash]'); pg.keyboard.press('k'); pg.wait_for_timeout(100); assert q("[...document.querySelectorAll('[data-bind] b')].map(b=>b.textContent).join()")=='A,D,W,S,Space,K,J,L,P,M'
     key('Escape',['settings']); pg.click('#defaults'); assert q("document.querySelector('[data-bind=slash] b').textContent")=='J'
-    key('Escape',['home','Settings']); key('ArrowUp',['Paddle out'],4); key('Enter',['play']); pg.wait_for_timeout(1500)
+    key('Escape',['home','Settings']); key('ArrowUp',['Paddle out'],6); key('Enter',['play']); pg.wait_for_timeout(1500)
     key('Escape',['paused','home','Keep riding']); key('Escape',['play']); key('Escape',['paused']); key('ArrowUp',['Main menu']); key('Enter',['paused','Leave this run?']); key('Enter',['title','Paddle out'])
     key('Enter',['play']); pg.evaluate("game.G.S.over='drown';game.G.S.mode='wipe';game.G.S.wipeT=2"); pg.wait_for_timeout(900); print(st()[0]); key('Escape',['title'])
     b.close(); print('errors',errs); sys.exit(bool(errs))

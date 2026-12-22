@@ -15,7 +15,7 @@ export const T = {
   ],
   // deflects
   window: .20, windowMash: .08, tell: .95, dive: .42,
-  hp: 4, countersPerHeal: 3,
+  hp: 4, countersPerHeal: 3, rest: [24, 34, 46, 60, 75],
   bossTime: 140, bossGuard: [0, 7, 6, 5], bossPosture: 36
 };
 
@@ -36,7 +36,7 @@ export const SPACE = { mood: 3, sunAt: [.66, .40], rain: 0, deep: '#10203f', mid
 export const RANKS = ['', 'Ripple', 'Swell', 'Breaker', 'Monster', 'Great wave'];
 
 // Each win opens the next tide. Rules add up.
-export const TIDES = [['First tide', 'The sea as it is'], ['Second tide', 'Faster rhythms, quicker attacks'], ['Third tide', 'Tighter timing'], ['Fourth tide', 'One breath fewer'], ['Spring tide', 'Red diamonds everywhere']];
+export const TIDES = [['First tide', 'The sea as it is'], ['Second tide', 'Faster rhythms, quicker attacks'], ['Third tide', 'Tighter timing, and breath is slower to return'], ['Fourth tide', 'One breath fewer'], ['Spring tide', 'Red diamonds everywhere']];
 
 // Three are open at a time. Finishing one brings in the next and may unlock a sash.
 export const GOALS = [

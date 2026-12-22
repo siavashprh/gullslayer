@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gullslayer</title>
+<meta name="claude:search" content="A 3D arcade surfing game drawn like a Japanese woodblock print. Ride a giant wave, launch off the lip, and chain sword cuts through seagulls in mid-air before landing. A three-minute run ends in a boss fight with a giant albatross. Keyboard, gamepad and touch.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yuji+Boku&family=Shippori+Mincho:wght@600;800&display=swap">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js"}}</script>
+<style>
+:root{--ink:#14213a;--paper:#f3e8cf;--red:#b93522;--blue:#23406b;color-scheme:light}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#ecdcb8;color:var(--ink);font:600 17px/1.5 "Shippori Mincho",Georgia,serif;touch-action:none;user-select:none;-webkit-user-select:none}
+[hidden]{display:none!important}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+h1,h2,.b{font-family:"Yuji Boku","Shippori Mincho",Georgia,serif;font-weight:400;line-height:1.05}
+button{font:inherit;color:inherit;cursor:pointer;min-height:44px;border:2px solid var(--ink);background:var(--paper);padding:6px 20px;border-radius:3px}
+button:hover{background:#fff8e4}button:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+.main{background:var(--red);color:#fff6e2;border-color:var(--ink);font-size:21px;padding:10px 34px}.main:hover{background:#9f2b1b}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition:none!important}#pops p.go,#shout.go{animation-duration:1.6s!important}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Gullslayer game view"></canvas>
+<p id="load" style="position:fixed;inset:auto 0 24px;text-align:center">Mixing the inks…</p>
+<p id="nogl" hidden style="position:fixed;inset:40% 24px auto;text-align:center">This game needs WebGL 2, which this browser has turned off or doesn't support. Try a current Chrome, Edge, Firefox or Safari.</p>
+
+<style>
+/* a print's title cartouche, pinned to the left edge so the wave stays visible */
+.card{position:fixed;background:var(--paper);border:2px solid var(--ink);outline:2px solid var(--paper);box-shadow:0 0 0 4px var(--ink);padding:28px 30px;max-height:calc(100% - 32px);overflow:auto;touch-action:pan-y}
+#title{left:clamp(16px,5vw,72px);top:50%;transform:translateY(-50%);width:min(400px,calc(100% - 32px))}
+#title h1{font-size:clamp(46px,7vw,64px);margin-bottom:10px}
+#title>p{margin-bottom:18px}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin-bottom:22px;font-size:16px}
+.keys dt{font-weight:800;color:var(--red)}.keys dd{margin:0}
+.row{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.tk{display:none}.touch .tk{display:grid}.touch .kk{display:none}
+@media(max-height:620px){.card{padding:16px 22px}#title h1{font-size:40px}.keys{font-size:15px;margin-bottom:12px}#title>p{margin-bottom:10px;font-size:15px}}
+@media(max-width:560px){#title{top:auto;bottom:22px;transform:none}}
+</style>
+<section id="title" class="card">
+  <h1>Gullslayer</h1>
+  <p>Ride the great wave. Launch off its lip. Cut down every gull you can before you come back to the water.</p>
+  <dl class="keys kk"><dt>← →</dt><dd>Carve, or spin in the air</dd><dt>↑ ↓</dt><dd>Flip, and change your cut</dd><dt>Space</dt><dd>Hold on the climb, release at the lip</dd><dt>J or click</dt><dd>Slash</dd></dl>
+  <dl class="keys tk"><dt>Stick</dt><dd>Carve, or spin and flip in the air</dd><dt>Jump</dt><dd>Hold on the climb, release at the lip</dd><dt>Slash</dt><dd>Cut the circled gull</dd></dl>
+  <div class="row"><button id="go" class="main b">Paddle out</button><span id="best"></span></div>
+</section>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none}
+#hud .tag{background:var(--paper);border:2px solid var(--ink);padding:5px 14px;position:absolute}
+#sc{left:16px;top:16px;min-width:150px}#score{font-size:32px;display:block;line-height:1.1}#time{font-size:15px;line-height:1.3;display:block}
+#combo{position:absolute;right:20px;top:72px;text-align:right;opacity:0;transition:opacity .2s;color:var(--paper);background:var(--red);border:2px solid var(--ink);padding:6px 16px 8px}
+#combo.on{opacity:1}#rank{font-size:26px;display:block}#pend{font-size:19px}
+#combo[data-r="1"],#combo[data-r="2"]{background:var(--blue)}#combo[data-r="5"]{background:var(--ink)}
+#btns{position:absolute;right:16px;top:14px;display:flex;gap:8px;pointer-events:auto}#btns button{padding:4px 12px;font-size:14px}
+#spd{left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:16px;white-space:nowrap}#high:empty{display:none}#high{color:var(--red)}
+#cb{position:absolute;left:50%;bottom:66px;width:190px;height:13px;margin-left:-95px;border:2px solid var(--ink);background:var(--paper);opacity:0}#charge{height:100%;background:var(--red);transform-origin:left;transform:scaleX(0)}
+#hint{position:absolute;left:50%;bottom:94px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:6px 18px;transition:opacity .2s;max-width:92vw;text-align:center;width:max-content}
+#pops{position:absolute;left:76%;top:30%;width:0}#pops p:nth-child(2){top:42px}#pops p:nth-child(3){top:84px}#pops p:nth-child(4){top:126px}#pops p:nth-child(5){top:168px}
+#pops p{position:absolute;opacity:0;white-space:nowrap;transform:translateX(-50%);font-size:27px;color:var(--ink);-webkit-text-stroke:5px var(--paper);paint-order:stroke fill}
+#pops p.go{animation:pop 1s ease-out}#pops p.big{font-size:38px;color:var(--red);animation-duration:1.5s}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,24px) scale(1.5)}12%{opacity:1;transform:translate(-50%,0) scale(1)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-52px)}}
+#shout{position:absolute;inset:13% 0 auto;text-align:center;opacity:0;color:var(--paper)}
+#shout b{display:block;font-size:clamp(40px,7vw,76px);-webkit-text-stroke:9px var(--ink);paint-order:stroke fill}
+#shout span:not(:empty){display:inline-block;background:var(--ink);padding:4px 18px;margin-top:8px}
+#shout.go{animation:sh 2.4s ease-out}@keyframes sh{0%{opacity:0;transform:scale(1.25)}8%{opacity:1;transform:none}78%{opacity:1}100%{opacity:0}}
+#ret{position:absolute;left:0;top:0;width:0;height:0;opacity:0}#ret.on{opacity:1}
+#ret::before{content:"";position:absolute;width:74px;height:74px;left:-37px;top:-37px;border:5px solid var(--red);border-radius:50% 46% 52% 48%;border-right-color:transparent;transform:rotate(-30deg);filter:drop-shadow(0 0 0 #fff)}
+#ret.arm::after{content:"↓";position:absolute;left:-11px;top:-84px;font-size:38px;line-height:1;color:var(--red);-webkit-text-stroke:5px var(--paper);paint-order:stroke fill}
+#boss{position:absolute;left:50%;top:18px;width:min(420px,38vw);transform:translateX(-50%);text-align:center}
+#boss div{height:15px;border:2px solid var(--ink);background:var(--paper)}#bossbar{display:block;height:100%;background:var(--red);transition:width .2s}
+#boss p{color:var(--ink);-webkit-text-stroke:4px var(--paper);paint-order:stroke fill;font-size:20px}
+.pad{display:none}.touch .pad{display:grid;place-items:center;position:absolute;pointer-events:auto;touch-action:none;border:2px solid var(--ink);background:#f3e8cfb8;border-radius:50%}
+#stick{left:22px;bottom:26px;width:132px;height:132px}#stick i{width:54px;height:54px;border-radius:50%;background:var(--ink)}
+#tj{right:112px;bottom:22px;width:86px;height:86px;padding:0}#ts{right:20px;bottom:84px;width:98px;height:98px;padding:0;background:#b93522d0!important;color:#fff6e2}
+@media(max-width:640px){#pops{left:50%;top:27%}#pops p:nth-child(odd){top:0}#pops p:nth-child(even){top:32px}#pops p:not(.big){font-size:19px}#shout{top:19%}#score{font-size:25px}#sc{min-width:0;left:10px;top:10px}#btns{right:10px;top:10px}#btns #mute{display:none}#combo{right:10px;top:64px}#rank{font-size:21px}#boss{top:122px;width:70vw}#pops p.big{font-size:27px}}
+.touch #spd{bottom:auto;top:16px}.touch #hint{bottom:210px}.touch #cb{bottom:190px}
+@media(max-width:640px){.touch #spd{top:112px;left:10px;transform:none}}
+#over,#pause{left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100% - 32px));text-align:center}
+#over h2,#pause h2{font-size:36px;margin-bottom:8px}#ovs{font-size:60px;color:var(--red);line-height:1.1}
+#ovl{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0 22px}#ovl dt{font-size:15px}#ovl dd{margin:0;font-size:25px;font-weight:800;line-height:1.2}
+#over .row,#pause .row{justify-content:center}
+</style>
+<div id="hud" hidden>
+  <div id="sc" class="tag"><span id="score" class="b">0</span><span id="time"></span></div>
+  <div id="boss" hidden><p class="b">Albatross</p><div><i id="bossbar" style="width:100%"></i></div></div>
+  <div id="btns"><button id="mute" aria-pressed="false">Sound on</button><button id="pbtn">Pause</button></div>
+  <div id="combo"><span id="rank" class="b"></span><span id="pend"></span></div>
+  <div id="ret"></div>
+  <div id="pops" class="b"><p></p><p></p><p></p><p></p><p></p></div>
+  <div id="shout"><b class="b"></b><span></span></div>
+  <p id="hint"></p>
+  <div id="cb"><div id="charge"></div></div>
+  <div id="spd" class="tag"><span id="speed"></span><span id="high"></span></div>
+  <div id="stick" class="pad"><i></i></div><button id="tj" class="pad b">Jump</button><button id="ts" class="pad b">Slash</button>
+</div>
+<section id="pause" class="card" hidden><h2>Paused</h2><p style="margin-bottom:18px">The wave will wait.</p><div class="row"><button id="resume" class="main b">Keep riding</button><button id="restart">Start over</button></div></section>
+<section id="over" class="card" hidden><h2 id="ovh"></h2><p id="ovs" class="b"></p><p id="ovb"></p><dl id="ovl"></dl><div class="row"><button id="again" class="main b">Ride again</button></div></section>
+<script type="module" src="js/game.js"></script>
+</body>
+</html>

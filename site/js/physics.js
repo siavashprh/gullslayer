@@ -2,12 +2,13 @@
 // which way that velocity can easily go.
 import * as THREE from 'three';
 import { T } from './config.js';
-import { G, V, clamp, damp, rnd, turnGap, TAU } from './state.js';
+import { G, V, clamp, damp, rnd, turnGap, TAU, grit } from './state.js';
 import { W, surf, arcLen, frame, phiOfX, heightAt, curlAt } from './wave.js';
 import { hero, parts } from './world.js';
 import { points, bank, pop, wipe, heal, nextStage, canTransfer, landOn } from './rules.js';
 import { opt } from './settings.js';
 import { fx } from './audio.js';
+import { snap } from './album.js';
 import { startPhrase, endPhrase } from './rhythm.js';
 
 const _a = V(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
@@ -83,28 +84,28 @@ function faceTricks(dt) {
   const S = G.S, s = S.stats;
   if (curlAt(S.z) > .42 && S.phi > -.2 && S.phi < 1.1 && S.open < .5) {
     S.barrel += dt;
-    if (S.barrel > .45) { s.tube += dt; if (S.perk.tube && (S.tubeBreath += dt) > 2) { S.tubeBreath = 0; heal(); } S.fz = Math.min(T.maxV, S.fz + 7 * dt); S.pend += 150 * dt; if (!S.inTube) { S.inTube = true; pop('In the barrel'); S.mult = Math.min(12, S.mult + .5); } }
+    if (S.barrel > .45) { s.tube += dt; grit(dt * .8); if (S.barrel > 2) snap('barrel', S.barrel); if (S.perk.tube && (S.tubeBreath += dt) > 2) { S.tubeBreath = 0; heal(); } S.fz = Math.min(T.maxV, S.fz + 7 * dt); S.pend += 150 * dt; if (!S.inTube) { S.inTube = true; pop('In the barrel'); S.mult = Math.min(12, S.mult + .5); } }
   } else { S.inTube = false; S.barrel = 0; }
   // snap: throw the board from climbing to dropping, high on the face
   if (S.phi > .75 && S.th > .45) { S.topT = .55; } S.topT -= dt;
-  if (S.topT > 0 && S.th < -.3 && S.phi > .6) { S.topT = 0; points(180, 'Snap', 'snap'); hero.play('snap'); S.shake = .25; parts.burst(S.pos, 26, 17, 1.5, .8, 0, V(4, 12, -S.fz * .6)); fx.spray(); }
+  if (S.topT > 0 && S.th < -.3 && S.phi > .6) { S.topT = 0; points(180, 'Snap', 'snap'); grit(.5); hero.play('snap'); S.shake = .25; parts.burst(S.pos, 26, 17, 1.5, .8, 0, V(4, 12, -S.fz * .6)); fx.spray(); }
   // floater: glide along the lip
-  if (S.phi > 1.18 && Math.abs(S.th) < .5) { S.lipT += dt; if (S.lipT > .7) { S.lipT = -1.5; points(220, 'Floater', 'float'); } } else S.lipT = Math.min(0, S.lipT + dt);
+  if (S.phi > 1.18 && Math.abs(S.th) < .5) { S.lipT += dt; if (S.lipT > .7) { S.lipT = -1.5; points(220, 'Floater', 'float'); grit(.5); } } else S.lipT = Math.min(0, S.lipT + dt);
   if (S.pend > 0 && !S.inTube) { S.bankT += dt; if (S.bankT > 2.4) { bank(false); S.bankT = 0; } } else S.bankT = 0;
 }
 
 // ---------- leaving the water ----------
 function toAir(vx, vy) {
   const S = G.S; S.mode = 'air'; S.x = S.pos.x + S.normal.x * .4; S.y = S.pos.y + S.normal.y * .4; S.vx = vx; S.vy = vy; S.fz = Math.max(30, S.fz);
-  S.airT = S.airTop = S.spin = S.flip = S.spinV = S.flipV = S.spinN = S.flipN = 0; S.chain = 0; S.arm = T.arm + S.perk.arm; S.charge = 0; S.prime = 0; S.held = false; S.small = false; S.transfer = false; S.compV += 5;
+  S.airT = S.airTop = S.spin = S.flip = S.spinV = S.flipV = S.spinN = S.flipN = 0; S.chain = 0; S.arm = S.armMax = T.arm + S.perk.arm + Math.floor(S.grit + .001) + (S.B ? 1 : 0); S.charge = 0; S.prime = 0; S.held = false; S.small = false; S.transfer = false; S.compV += 5;
 }
 function hop() { const S = G.S, c = S.charge; toAir(S.tan.x * S.vs + S.normal.x * 9, S.tan.y * S.vs + S.normal.y * (13 + 13 * c)); S.small = true; hero.play('launch'); fx.spray(); }
 function launch() {
   const { S, I } = G, c = S.prime || S.charge * .55; let vy = (S.vs * .96 * S.tan.y + T.kick + T.pop * c) * S.perk.launch + (S.shrineAir || 0); S.shrineAir = 0;
   const over = I.y > 0 && canTransfer() && !S.final; toAir(5, vy);
-  if (S.final === 'ready') { S.final = 'up'; S.vy = 125; S.fz = 60; pop('Goodbye, water', 1); }
+  if (S.final === 'ready') { S.final = 'up'; S.vy = 125; S.fz = 60; snap('stars', 1, 4.2); pop('Goodbye, water', 1); }
   if (over) { S.transfer = true; S.vy = Math.max(S.vy, 52); S.seen.transfer = 1; }
-  S.seen.launch = 1; S.shake = .5; hero.play('launch'); fx.launch(vy / 90); if (!S.final) startPhrase();
+  S.grit = 0; S.seen.launch = 1; S.shake = .5; hero.play('launch'); fx.launch(vy / 90); if (!S.final) startPhrase();
   parts.burst(S.pos, 60, 22, 1.5, 1, 0, V(5, 18, -S.fz * .75));
 }
 
@@ -113,7 +114,7 @@ export function fly(dt) {
   const { S, I } = G; S.airT += dt;
   {
     const tuck = I.jump && S.airT > .25; S.tuck = damp(S.tuck, tuck ? 1 : 0, 10, dt);
-    const g = (S.final === 'up' ? 13 : T.airG) * (1 + .3 * S.tuck);
+    const g = (S.final === 'up' ? 13 : T.airG) * (1 + .3 * S.tuck) * (S.arm <= 0 && S.vy < 0 && !S.transfer && !S.ph?.notes.length ? 1.7 : 1); // with the arm spent, drop back to the wave
     S.vy -= g * dt; S.y += S.vy * dt; S.x += S.vx * dt; S.z -= S.fz * dt;
     // drift gently toward a landing on the upper face, or across to the next wave
     const w = S.transfer ? W.left : W.cur, yT = w.b * .4, t = Math.max(.25, (S.vy + Math.sqrt(S.vy * S.vy + 2 * g * Math.max(0, S.y - yT))) / g);
@@ -125,7 +126,7 @@ export function fly(dt) {
     if (S.tuck > .8 && (S.grabT = (S.grabT || 0) + dt) > .5) { S.grabT = -9; points(140, 'Grab', 'grab'); } if (!tuck) S.grabT = 0;
   }
   if (S.mode !== 'air') return;
-  S.pos.set(S.x, S.y, S.z); S.airTop = Math.max(S.airTop, S.y - heightAt(S.z)); if (!S.final) S.stats.air = Math.max(S.stats.air, S.airTop);
+  S.pos.set(S.x, S.y, S.z); S.airTop = Math.max(S.airTop, S.y - heightAt(S.z)); if (S.airTop > 60 && S.vy < 0 && !S.final) snap('high', Math.round(S.airTop / 8), .05); if (!S.final) S.stats.air = Math.max(S.stats.air, S.airTop);
   S.q.slerp(orient(V(clamp(S.vx, -30, 30) * .5, clamp(S.vy, -45, 45) * .5, -S.fz), V(clamp(S.vx * .012, -.4, .4), 1, 0)), 1 - Math.exp(-5 * dt));
   hero.g.quaternion.copy(S.q); hero.g.rotateY(S.spin); hero.g.rotateX(S.flip);
   if (S.vy < 0 && S.final !== 'up') {

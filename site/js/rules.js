@@ -2,7 +2,7 @@
 import { T, STAGES, SPACE, LINES } from './config.js';
 import { opt } from './settings.js';
 import { breakUp, bladePlanes, splinter, shiftDebris } from './destruct.js';
-import { G, V, clamp, rnd, pick } from './state.js';
+import { G, V, clamp, rnd, pick, grit } from './state.js';
 import { W, surf, arcLen, frame, heightAt, lipPhi } from './wave.js';
 import { hero, parts, wake, strokes, birds, boss, gates, boats, lanterns, fish, whale, flotsam, crossOver, raiseNext, palette } from './world.js';
 import { orient } from './physics.js';
@@ -12,6 +12,7 @@ import { pulse, beat } from './rhythm.js';
 import { fill } from './ink.js';
 import { startTako, takoBusy } from './tako.js';
 import { fx } from './audio.js';
+import { snap } from './album.js';
 import { camShift } from './camera.js';
 
 export const pop = (t, big) => ui.pop(t, big), shout = (a, b) => ui.shout(a, b);
@@ -23,7 +24,7 @@ export function points(n, label, key) {
 }
 export function bank(clean, heavy) {
   const S = G.S; if (S.pend > 0) {
-    const got = Math.round(S.pend * S.mult * S.swell * S.perk.points * S.pts * (clean ? 1.25 : 1)); S.score += got; S.stats.bank = Math.max(S.stats.bank, got);
+    const got = Math.round(S.pend * S.mult * S.swell * S.perk.points * S.pts * (1 + .5 * S.tide) * (clean ? 1.25 : 1)); S.score += got; S.stats.bank = Math.max(S.stats.bank, got);
     if (S.chain > 0 || got > 600) { pop((clean ? 'Clean landing  +' : heavy ? 'Heavy landing  +' : 'Banked  +') + got.toLocaleString('en'), 1); fx.bank(); }
   } S.pend = 0; S.mult = 1; S.last = '';
 }
@@ -50,7 +51,7 @@ const BOONS = {
   tower: p => p.launch = 1.2, iron: p => p.arm = 2, hungry: p => { p.window = 1.3; p.heal = 2; }, gold: p => p.points = 1.5,
   tube: p => p.tube = true, powder: p => p.blast = 2, shrine: p => p.gate = 3
 };
-function takeBoon(k) { const S = G.S; if (!k?.keep || S.boons.includes(k.id)) return; S.boons.push(k.id); BOONS[k.id](S.perk); S.stats.boons = S.boons.length; fx.boon(); }
+export function takeBoon(k) { const S = G.S; if (!k?.keep || S.boons.includes(k.id)) return; S.boons.push(k.id); BOONS[k.id](S.perk); S.stats.boons = S.boons.length; fx.boon(); }
 export function nextStage(forced) { // called at the moment the surfer touches the next wave
   const S = G.S, was = S.stage, k = W.left.kind; S.stage = Math.min(3, S.stage + 1); S.stats.stage = S.stage; S.stats.transfers++;
   if (!forced) { takeBoon(k); S.swell += .5; } const dx = crossOver(S.stage, S.boons);
@@ -85,7 +86,7 @@ function lineAt(l, u) { const i = clamp(Math.floor(u), 0, l.length - 2), t = cla
 export const runTarget = (ahead = 0) => { const r = G.S.run; return r ? lineAt(r.line, (r.z0 - (G.S.z - ahead)) / GAP) : null; };
 // The water always has something on it. Sets take turns, never the same one twice running.
 function nextSet() {
-  const S = G.S, k = W.cur.kind, odds = { shrine: k.shrine ? 9 : 1.1, junk: 1, boats: S.time < 14 || S.B ? 0 : .8 * (k.boats ? 2.5 : 1) }; if (!k.shrine) odds[S.lastSet] = 0;
+  const S = G.S, k = W.cur.kind, odds = { shrine: k.shrine ? 9 : 1.1, junk: 1, boats: S.time < 14 || S.B ? 0 : .8 * (k.boats ? 2.5 : 1) }; if (!k.shrine) odds[S.lastSet] = 0; if (!S.lastSet && !S.stage) odds.shrine = odds.boats = 0; // the first thing in the water is always something to smash
   let x = Math.random() * (odds.shrine + odds.junk + odds.boats), set = 'shrine'; for (const o in odds) if ((x -= odds[o]) <= 0) { set = o; break; } S.lastSet = set;
   if (set === 'shrine') return startRun(); const z = S.z - 62, p0 = clamp(S.phi, .1, .7);
   if (set === 'junk') { const free = flotsam.filter(o => !o.on), n = Math.min(free.length, 8 + S.stage), amp = rnd(.10, .2), off = rnd(0, 6); for (let i = 0; i < n; i++) { free.sort(() => Math.random() - .5); const o = free.pop(); place(o, clamp(p0 + Math.sin(off + i * .55) * amp - Math.sin(off) * amp, -.1, 1.15), z - i * 15); } S.runCool = n * 15 / 55 + rnd(1.5, 3); }
@@ -113,19 +114,19 @@ function runStep(dt) {
 }
 function gate(o, ds) {
   const S = G.S, r = S.run; if (!r) return; if (ds > 9) { r.streak = 0; return; }
-  r.passed++; r.streak++; S.stats.gates++; o.glow = 1; S.bankT = 0; const last = r.passed && o.z === r.end, v = Math.hypot(S.vs, S.fz), k = Math.min(T.maxV, v + 4.5) / v; S.vs *= k; S.fz *= k; fill(.012); points((90 + r.streak * 60) * S.perk.gate, r.streak > 1 ? 'Gate ' + r.streak : 'Gate', ''); fx.gate(r.streak); hero.play('salute'); S.compV += 3;
+  r.passed++; r.streak++; S.stats.gates++; o.glow = 1; S.bankT = 0; const last = r.passed && o.z === r.end, v = Math.hypot(S.vs, S.fz), k = Math.min(T.maxV, v + 4.5) / v; S.vs *= k; S.fz *= k; fill(.012); grit(.6); points((90 + r.streak * 60) * S.perk.gate, r.streak > 1 ? 'Gate ' + r.streak : 'Gate', ''); fx.gate(r.streak); hero.play('salute'); S.compV += 3;
   parts.burst(S.pos.clone().add(V(0, 4, 0)), 10, 16, .9, .5, 4, V(0, 4, -S.fz));
   if (last && r.passed >= r.line.length - 1) { const all = r.passed === r.line.length; S.stats.shrines++; points((all ? 1500 : 700) * S.perk.gate, all ? 'Shrine run, perfect' : 'Shrine run', ''); S.prime = 1; S.primeT = 1.6; S.vs = Math.max(S.vs, 34); S.shrineAir = all ? 16 : 9; fx.bank(); if (all && S.hp < S.maxHp) heal(); }
 }
 
 // ---------- breaking things ----------
 export function smashJunk(o) {
-  const S = G.S; fill(.008); o.on = false; S.smash = S.time - S.smashT < 1.6 ? S.smash + 1 : 1; S.smashT = S.time; S.stats.smashed++; S.bankT = 0;
+  const S = G.S; fill(.008); grit(.34); o.on = false; S.smash = S.time - S.smashT < 1.6 ? S.smash + 1 : 1; S.smashT = S.time; S.stats.smashed++; if (S.smash > 5) snap('junk', S.smash, .08); S.bankT = 0;
   breakUp(o.g, splinter(.5), V(rnd(-3, 3), rnd(9, 15), -S.fz * .92), { push: 8, flesh: o.kind === 'melon' ? 'fish' : 'wood', life: 1.7, spin: 9, at: o.g.position.clone() }); o.g.visible = false;
-  points(60 * Math.min(S.smash, 8), S.smash > 2 ? 'Smash × ' + S.smash : '', ''); fx.wood(S.smash); S.shake = Math.max(S.shake, .3); S.compV -= 3; const v = Math.hypot(S.vs, S.fz), k = Math.min(T.maxV, v + 1.6) / v; S.vs *= k; S.fz *= k; parts.burst(o.g.position, 8, 12, 1.1, .6, 0, V(0, 9, -S.fz * .8));
+  points(60 * Math.min(S.smash, 8), S.smash > 2 ? 'Smash × ' + S.smash : '', ''); fx.wood(S.smash); S.shake = Math.max(S.shake, .3); S.compV -= 3; const v = Math.hypot(S.vs, S.fz), k = Math.min(T.maxV, v + 1.6) / v; S.vs *= k; S.fz *= k; parts.burst(o.g.position, 6, 12, .8, .5, 0, V(0, 9, -S.fz * .8));
 }
 export function smashBoat(o, how, dir = 'side') {
-  const S = G.S; o.on = false; S.stats.boats++; S.bankT = 0; const at = o.g.position.clone(), carry = V(0, 0, -S.fz * .75);
+  const S = G.S; o.on = false; S.stats.boats++; grit(1.2); snap(how === 'land' ? 'deck' : 'boat', 1, .25); S.bankT = 0; const at = o.g.position.clone(), carry = V(0, 0, -S.fz * .75);
   for (const c of o.g.userData.crew) { breakUp(c.r, [], V(rnd(-12, 12), rnd(16, 28), -S.fz * rnd(.7, 1.05)), { flesh: 'fish', life: 2.4, spin: 9 }); c.r.visible = false; }
   breakUp(o.g, how === 'cut' ? [...bladePlanes(dir, 2), [V(.1, 0, 1).normalize(), rnd(-2, 2)]] : splinter(2), carry.clone().add(V(0, 13, 0)), { push: 11, flesh: 'wood', life: 2.8, spin: 3.5, at }); for (const c of o.g.userData.crew) c.r.visible = true; o.g.visible = false;
   points(how === 'land' ? 1200 : 600, how === 'land' ? 'Landed on a boat' : 'Boat cleaver', 'boat'); fx.wreck(); S.shake = .9; S.stop = .07; S.ts = Math.min(S.ts, .55); parts.burst(at, 40, 22, 2, 1, 0, V(0, 14, -S.fz * .8));

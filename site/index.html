@@ -48,6 +48,9 @@ button:hover{background:#fff8e4}button:focus-visible{outline:3px solid var(--red
 .ic{width:44px;padding:0!important;display:inline-grid;place-items:center}.ic svg{width:24px;height:24px;fill:currentColor}.ic .off{display:none}.ic[aria-pressed=true] .off{display:block}.ic[aria-pressed=true] .on{display:none}.ic[aria-pressed=true]{background:var(--ink);color:var(--paper)}
 #foot{display:flex;align-items:center;justify-content:space-between}.mutes{display:flex;gap:8px;margin-left:auto}
 .step{display:grid;grid-template-columns:62px 44px 1fr 44px;align-items:center;width:100%;border:0;border-bottom:2px solid #14213a33;background:none;padding:0;min-height:54px;text-align:center}.step span{text-align:left;font-size:16px}.step b{font:400 21px/1.1 "Yuji Boku","Shippori Mincho",Georgia,serif}.step i{font:400 34px/44px Georgia,serif;height:44px}.step i:hover{background:var(--ink);color:var(--paper)}.step small{grid-column:3;font-size:14px;line-height:1.1;margin-top:-6px;color:var(--red)}.step small:empty{display:none}.step.locked b{opacity:.55}.step:focus-visible{outline-offset:-2px}
+.two small{display:block;font:600 15px/1.3 "Shippori Mincho",Georgia,serif;opacity:.85}#tide{margin:-14px 0 12px}
+#album{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px}.pl{align-self:start;border:0;background:none;padding:0;text-align:left;min-height:0;font-size:15px;line-height:1.25}.pl img,.pl i,#pbig,#ovimg{display:block;width:100%;aspect-ratio:16/9;border:2px solid var(--ink)}.pl i{border-style:dashed;opacity:.5}.pl b{display:block;margin-top:4px;font-weight:600}.pl:hover{background:none}.pl:hover img{outline:3px solid var(--red)}#pview{margin:0 0 18px}#pname{display:block;font-size:24px;margin:8px 0}
+#ovp{margin:0 0 14px}@media(min-width:900px){#over:has(#ovp:not([hidden])){width:min(1040px,calc(100% - 48px));display:grid;grid-template-columns:1.35fr 1fr;gap:28px;align-items:center}#ovp{margin:0}}#ovp figcaption{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px;text-align:left;font-size:19px}#psave{font-size:15px;padding:4px 14px;flex:none}
 .binds{display:grid;gap:5px}.binds button{display:flex;justify-content:space-between;align-items:center;padding:4px 14px}.binds .wait{background:var(--red);color:#fff6e2}
 .sl{display:grid;grid-template-columns:1fr 44px;gap:0 14px;align-items:center}.sl .lb{grid-column:1}.sl .ic{grid-column:2;grid-row:1/3}
 .set{display:grid;gap:18px}.set fieldset{border:0;padding:0}.set legend,.set .lb{font-weight:800;padding:0;display:flex;justify-content:space-between;width:100%}
@@ -65,12 +68,15 @@ button:hover{background:#fff8e4}button:focus-visible{outline:3px solid var(--red
     <h1 id="mhead">Gullslayer</h1>
     <p class="lead t">Ride the wave, launch off its lip, and cut down the gulls. They fight back.</p>
     <p class="lead p" id="plead"></p>
+    <button class="step t" id="tide" hidden><span>Tide</span><i data-d="-1">‹</i><b></b><i data-d="1">›</i><small></small></button>
     <nav>
       <button class="t" data-act="play" id="go">Paddle out</button>
+      <button class="t two" data-act="daily" id="daily"><span>Today’s wave</span><small></small></button>
       <button class="p" data-act="resume" id="resume">Keep riding</button>
-      <button class="p" data-act="play" id="restart">Start over</button>
+      <button class="p" data-act="again" id="restart">Start over</button>
       <button data-go="how">How to play</button>
       <button class="t" data-go="wardrobe">Wardrobe</button>
+      <button class="t" data-go="album">Album</button>
       <button data-go="goals">Goals</button>
       <button data-go="settings">Settings</button>
       <button class="p" data-act="quit" id="quit">Main menu</button>
@@ -81,7 +87,10 @@ button:hover{background:#fff8e4}button:focus-visible{outline:3px solid var(--red
     <dl class="keys kk"><dt>← →</dt><dd>Carve, or spin in the air</dd><dt>↑ ↓</dt><dd>Flip, and change your cut</dd><dt>Space</dt><dd>Hold on the climb, release at the lip. In the air, tuck to spin faster</dd><dt>J or click</dt><dd>Cut, as the ring lands on a yellow disc</dd><dt>K or right click</dt><dd>Deflect, as the ring lands on a red diamond</dd><dt>L</dt><dd>When the ink pot is full: stop the world, then cut as fast as you can</dd><dt>Esc</dt><dd>Pause</dd></dl>
     <dl class="keys tk"><dt>Stick</dt><dd>Carve, or spin and flip in the air</dd><dt>Jump</dt><dd>Hold on the climb, release at the lip</dd><dt>Slash</dt><dd>Tap as the ring lands on a yellow disc</dd><dt>Deflect</dt><dd>Tap as the ring lands on a red diamond</dd><dt>Ink pot</dt><dd>When it is full: stop the world, then tap Slash as fast as you can</dd></dl>
     <h3>Worth knowing</h3>
-    <ul class="tips"><li>Every jump is a phrase, and gulls arrive on the beat of the music. Good timing carries you higher and tires you less. Swinging early locks your arm.</li><li>An arrow on a disc means cut that way. HOLD means keep slash down and let go as the ring fills.</li><li>Deflect a gull and it hangs open. Three counter cuts give back a breath.</li><li>A wave rising on your left brings a power you keep all run, and a danger while you ride it. Hold ↑ as you leave the lip to take it, or let it pass and wait for another.</li><li>Every jump to a new wave raises your swell, which multiplies every landing.</li><li>Lanterns mark a line through the gates. Ride it to the last gate for a bigger launch.</li><li>On the water, slash boats before you reach them and ride straight through barrels, crates and melons.</li><li>Let go of every key before you land.</li></ul>
+    <ul class="tips"><li>Every jump is a phrase, and gulls arrive on the beat of the music. Good timing carries you higher and tires you less. You leave the water with five cuts; smashing things, gates, barrels and tricks on the wave add up to three more. Swinging early locks your arm.</li><li>An arrow on a disc means cut that way. HOLD means keep slash down and let go as the ring fills.</li><li>Deflect a gull and it hangs open. Three counter cuts give back a breath.</li><li>A wave rising on your left brings a power you keep all run, and a danger while you ride it. Hold ↑ as you leave the lip to take it, or let it pass and wait for another.</li><li>Every jump to a new wave raises your swell, which multiplies every landing.</li><li>Lanterns mark a line through the gates. Ride it to the last gate for a bigger launch.</li><li>On the water, slash boats before you reach them and ride straight through barrels, crates and melons.</li><li>Let go of every key before you land.</li></ul>
+  </div>
+  <div data-page="album" hidden>
+    <h2>Album</h2><p id="acount" style="margin-bottom:10px;font-size:16px;line-height:1.4"></p><figure id="pview" hidden><img id="pbig" alt=""><figcaption id="pname" class="b"></figcaption><button id="pget">Save this print</button></figure><div id="album"></div>
   </div>
   <div data-page="goals" hidden>
     <h2>Goals</h2>
@@ -138,7 +147,7 @@ button:hover{background:#fff8e4}button:focus-visible{outline:3px solid var(--red
 #pops p.go{animation:pop 1s ease-out}#pops p.big{font-size:32px;color:var(--red);animation-duration:1.5s}
 @keyframes pop{0%{opacity:0;transform:translate(-50%,24px) scale(1.5)}12%{opacity:1;transform:translate(-50%,0) scale(1)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-52px)}}
 #hp{display:flex;gap:5px;margin-top:4px}#hp i{width:15px;height:15px;border-radius:50%;border:2px solid var(--ink)}#hp i.on{background:var(--red)}
-#arm{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);display:flex;gap:3px}#arm i{width:17px;height:9px;border:2px solid var(--ink);background:var(--paper);transform:skewX(-22deg)}#arm i.on{background:var(--blue)}
+#arm{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);display:flex;gap:3px}#arm i{width:17px;height:9px;border:2px solid var(--ink);background:var(--paper);transform:skewX(-22deg)}#arm i.on{background:var(--blue)}#arm.go{animation:gr .3s ease-out}@keyframes gr{0%{transform:translateX(-50%) scale(1.45)}100%{transform:translateX(-50%)}}
 #ouch{position:absolute;inset:0;opacity:0;box-shadow:inset 0 0 0 14px var(--red),inset 0 0 130px 30px var(--red)}#ouch.go{animation:ou .6s ease-out}@keyframes ou{0%{opacity:.85}100%{opacity:0}}
 #ink{position:absolute;right:20px;bottom:18px;width:84px;height:84px;min-height:0;padding:0;border-radius:50%;border:4px solid var(--ink);background:linear-gradient(to top,var(--ink) var(--f,0%),var(--paper) var(--f,0%));pointer-events:auto;box-shadow:0 0 0 3px var(--paper)}#ink b{font:400 26px/1 "Yuji Boku",Georgia,serif;color:#8b93a3;mix-blend-mode:normal}#ink.full{border-color:var(--red);animation:ik .55s infinite alternate ease-in-out}#ink.full b{color:var(--paper);font-size:32px}@keyframes ik{to{transform:scale(1.13)}}
 .touch #ink{right:22px;bottom:200px;width:72px;height:72px}
@@ -161,7 +170,7 @@ button:hover{background:#fff8e4}button:focus-visible{outline:3px solid var(--red
 @media(max-width:640px){#omen{left:10px;top:150px;width:190px;font-size:13px;line-height:1.2;padding:5px 9px 7px}#omen>span:first-child,#okey{display:none}#omen b{font-size:19px;margin:0 0 2px}#omen dl{grid-template-columns:1fr}#omen dt{display:none}#omen dd:last-child{color:var(--red)}#spd{display:none!important}#boons{left:10px;top:118px;flex-wrap:wrap;max-width:75vw}#run{top:128px;left:auto;right:10px;transform:none}#pops{left:50%;top:27%}#pops p:nth-child(odd){top:0}#pops p:nth-child(even){top:32px}#pops p:not(.big){font-size:19px}#shout{top:19%}#score{font-size:25px}#sc{min-width:0;left:10px;top:10px}#btns{right:10px;top:10px}#combo{right:10px;top:64px}#rank{font-size:21px}#boss{top:122px;width:70vw}#pops p.big{font-size:27px}}
 .touch #flow{bottom:252px}.touch #spd{bottom:auto;top:16px}.touch #hint{bottom:210px}.touch #cb,.touch #arm{bottom:190px}
 @media(max-width:640px){.touch #spd{top:112px;left:10px;transform:none}}
-#over{left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,calc(100% - 32px));text-align:center}
+#over{padding-block:20px;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,calc(100% - 32px));text-align:center}
 #over h2{font-size:36px;margin-bottom:8px}#ovs{font-size:60px;color:var(--red);line-height:1.1}
 #ovl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 12px;margin:14px 0 16px}#ovl dt{font-size:15px}#ovl dd{margin:0;font-size:25px;font-weight:800;line-height:1.2}
 #over .row{justify-content:center}
@@ -180,7 +189,7 @@ button:hover{background:#fff8e4}button:focus-visible{outline:3px solid var(--red
   <div id="spd" class="tag"><span id="speed"></span><span id="high"></span></div>
   <div id="stick" class="pad"><i></i></div><button id="tj" class="pad b">Jump</button><button id="ts" class="pad b">Slash</button><button id="tp" class="pad b">Deflect</button>
 </div>
-<section id="over" class="card" hidden><h2 id="ovh"></h2><p id="ovs" class="b"></p><p id="ovb"></p><dl id="ovl"></dl><ul id="ovg" class="gl" style="text-align:left;width:max-content;max-width:100%;margin:0 auto 16px"></ul><p id="ovn" style="color:var(--red);margin-bottom:14px"></p><div class="row"><button id="again" class="main b">Ride again</button><button id="tomenu">Main menu</button></div></section>
+<section id="over" class="card" hidden><figure id="ovp" hidden><img id="ovimg" alt="A print of your best moment"><figcaption><span id="ovpt" class="b"></span><button id="psave">Save print</button></figcaption></figure><div><h2 id="ovh"></h2><p id="ovs" class="b"></p><p id="ovb"></p><dl id="ovl"></dl><ul id="ovg" class="gl" style="text-align:left;width:max-content;max-width:100%;margin:0 auto 16px"></ul><p id="ovn" style="color:var(--red);margin-bottom:14px"></p><div class="row"><button id="again" class="main b">Ride again</button><button id="tomenu">Main menu</button></div></div></section>
 <script type="module" src="js/game.js"></script>
 </body>
 </html>

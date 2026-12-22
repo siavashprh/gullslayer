@@ -61,7 +61,7 @@ const scope = () => !root.hidden ? root : !$('over').hidden ? $('over') : null;
 const items = () => [...(scope()?.querySelectorAll('button,input') || [])].filter(b => !b.disabled && b.offsetParent && !b.closest('.mutes') && !(b.type === 'radio' && !b.checked));
 function move(d) { const l = items(), i = l.indexOf(document.activeElement); l[(i < 0 ? 0 : i + d + l.length) % l.length]?.focus(); }
 function nudge(d) { // left and right change a setting, or step along the sashes
-  const el = document.activeElement; if (el?.classList.contains('step')) return stepLook(el.dataset.k, d); if (!el?.dataset?.opt) return move(d);
+  const el = document.activeElement; if (el?.id === 'tide') return el.querySelector(`[data-d="${d}"]`).click(); if (el?.classList.contains('step')) return stepLook(el.dataset.k, d); if (!el?.dataset?.opt) return move(d);
   if (el.type === 'range') { el.value = +el.value + d * 10; el.dispatchEvent(new Event('input', { bubbles: true })); }
   else if (el.type === 'checkbox') el.click(); else { const g = [...root.querySelectorAll(`[name="${el.name}"]`)], n = g[(g.indexOf(el) + d + g.length) % g.length]; n.focus(); n.click(); }
 }

@@ -1,5 +1,6 @@
 // The octopus: a fight on the water. Arms rise ahead of you and come down on the beat.
 // Deflect one, or be somewhere else when it lands, and it lies across the wave long enough to cut.
+import { snap } from './album.js';
 import * as THREE from 'three';
 import { G, V, clamp, rnd } from './state.js';
 import { W, surf, frame, arcLen } from './wave.js';
@@ -55,7 +56,7 @@ export function cutArm(dir) { // called by a swing on the water
 }
 function die() {
   const S = G.S, K = S.K; K.dead = .001; S.key = 1.4; S.stop = .16; S.split = 1; S.shake = 1.4; fx.boom(); fx.tako(); breakUp(head, bladePlanes('up', 3), V(-14, 26, -S.fz * .92), { push: 17, life: 5, spin: 1.2 }); head.visible = false; for (const a of arms) { a.st = 'gone'; a.m.visible = false; }
-  parts.burst(head.position, 60, 40, 7, 1.6, 2, V(0, 16, -S.fz * .9)); points(6000, 'Octopus sliced', 'tako'); fill(1); heal(); shout('Sashimi for a village', 'Its ink is yours'); S.stats.tako = true; S.runCool = 2;
+  parts.burst(head.position, 60, 40, 7, 1.6, 2, V(0, 16, -S.fz * .9)); points(6000, 'Octopus sliced', 'tako'); fill(1); heal(); shout('Sashimi for a village', 'Its ink is yours'); S.stats.tako = true; snap('tako', 1, .5); S.runCool = 2;
 }
 export function inkTako() { const S = G.S; if (!takoBusy()) return; for (const a of arms) if (a.st !== 'gone') { a.st = 'down'; a.t = 0; } let n = 0; while (n++ < 2 && S.K && !S.K.dead) { const a = arms.find(a => a.st === 'down'); if (!a) { S.K.left--; if (S.K.left <= 0) die(); continue; } a.phi = S.phi; cutArm('side'); } }
 

@@ -4,6 +4,7 @@ import { T, STAGES } from './config.js';
 import { G, V, clamp, rnd, pick } from './state.js';
 import { W, heightAt } from './wave.js';
 import { hero, parts, strokes, birds, boss, kois } from './world.js';
+import { snap } from './album.js';
 import { breakUp } from './destruct.js';
 import { points, pop, hurt, heal } from './rules.js';
 import { kill, blast, live } from './combat.js';
@@ -30,12 +31,12 @@ export const nextNote = () => { const n = G.S.ph?.notes[0]; return n ? { side: n
 export const untilBeat = min => (Math.ceil(beat.pos + min / beat.spb) - beat.pos) * beat.spb; // seconds to the first beat at least min away
 
 // ---------- the phrase ----------
-const windows = () => { const S = G.S, k = DEFLECT[opt.deflect] * S.perk.window * (S.stats.notes < 5 ? 1.35 : 1); return { perfect: .055 * k, good: .11 * k, clip: Math.min(.2, .165 * k) }; };
+const windows = () => { const S = G.S, k = DEFLECT[opt.deflect] * S.perk.window * S.tight * (S.stats.notes < 5 ? 1.35 : 1); return { perfect: .055 * k, good: .11 * k, clip: Math.min(.2, .165 * k) }; };
 const LIFT = [6, 5, 3, 1, -1, -3, -4, -6]; // the first cuts throw you up, the last ones let you down
 export function startPhrase() { const S = G.S; S.ph = { notes: [], next: Math.ceil(beat.pos + .7 / beat.spb), pat: [], hits: 0, perfect: 0, miss: 0 }; for (const b of birds) if (b.alive && (b.st === 'tell' || b.st === 'dive')) { b.st = 'fly'; b.home = { x: b.p.x, y: b.p.y + 12, rz: 40 }; } feed(); }
 export function endPhrase(quiet) {
   const S = G.S, p = S.ph; if (!p) return; if (p.hold) letGo(p, true); S.ph = null; for (const n of p.notes) release(n);
-  if (!quiet && p.hits >= 5 && !p.miss) { const all = p.perfect === p.hits; points(all ? 2500 : 900, all ? 'Perfect phrase' : 'Full phrase', ''); if (all) { S.stats.phrases++; heal(); } }
+  if (!quiet && p.hits >= 5 && !p.miss) { snap('phrase', p.hits, 0); const all = p.perfect === p.hits; points(all ? 2500 : 900, all ? 'Perfect phrase' : 'Full phrase', ''); if (all) { S.stats.phrases++; heal(); } }
 }
 function release(n) { const b = n.b; if (n.hold) { b.alive = false; b.st = 'gone'; b.g.visible = false; return; } if (!n.boss && b.st === 'note') { b.st = 'fly'; b.t = 0; b.home = { x: b.p.x + rnd(-15, 15), y: b.p.y + 14, rz: 50 }; } }
 function feed() {
@@ -46,10 +47,10 @@ function feed() {
     const koi = !big && s >= 1 && p.hits + p.notes.length > 1 && Math.random() < .13 && Math.ceil(S.arm) - p.notes.length > 1 && kois.find(k => !k.alive);
     if (koi) { b = koi; b.alive = true; b.st = 'note'; b.g.visible = true; b.p.copy(S.pos).add(V(rnd(-20, 20), 30, -120)); } else if (!big) { b = birds.filter(b => live(b) && b.st === 'fly').sort((a, b) => a.p.distanceToSquared(S.pos) - b.p.distanceToSquared(S.pos))[0] || birds.find(b => !b.alive); if (!b) return; if (!b.alive) S.spawn(b); b.st = 'note'; b.t = 0; if (b.type === 'bomber' && s < 1) b.set('gull'); }
     p.side = -(p.side || pick([-1, 1])); const at = V(p.side * rnd(5.2, 7.6), rnd(3.4, 7.2), -3), first = !p.hits && !p.notes.length;
-    const redOdds = first || stun ? 0 : big ? [0, .34, .24, .14][S.B.life] : (s ? .1 + .05 * s : S.stats.notes > 10 ? .1 : 0) * (W.cur.kind.atk ? 2.2 : 1), red = !koi && b.type !== 'gold' && b.type !== 'bomber' && Math.random() < redOdds;
+    const redOdds = first || stun ? 0 : big ? [0, .34, .24, .14][S.B.life] : (s ? .1 + .05 * s : S.stats.notes > 10 ? .1 : 0) * (W.cur.kind.atk ? 2.2 : 1) * (S.tide > 3 ? 1.8 : 1), red = !koi && b.type !== 'gold' && b.type !== 'bomber' && Math.random() < redOdds;
     const dir = red || stun || koi ? null : big ? pick(['side', 'up', 'down']) : b.type === 'armor' ? 'down' : s && Math.random() < .3 ? pick(['up', 'down']) : null;
     const n = { beat: p.next, hold: koi ? pick([1.5, 2]) : 0, b, boss: big, red, dir, at, v: koi ? V(p.side * .95, .22, -.55).normalize() : V(p.side * rnd(.1, .4), rnd(.05, .3), -1).normalize() }; if (!big) { b.n = n; b.from = b.p.clone().sub(S.pos); b.born = left(n); } p.notes.push(n);
-    if (koi) p.next += n.hold; if (!p.pat.length) p.pat = [...pick(T.patterns[Math.min(s, 3)])]; p.next += p.pat.shift();
+    if (koi) p.next += n.hold; if (!p.pat.length) p.pat = G.rookie && S.stats.notes < 4 ? [2, 2, 2] : [...pick(T.patterns[Math.min(s + (S.tide > 0 ? 1 : 0), 3)])]; p.next += p.pat.shift();
   }
 }
 export const left = n => (n.beat - beat.pos) * beat.spb;
@@ -86,7 +87,7 @@ function holdStep(p) {
 }
 function letGo(p, cancel, togo = 0, late) {
   const S = G.S, n = p.hold, w = windows(), a = Math.abs(togo); p.hold = null; if (cancel) return release(n); const q = late ? 1 : a <= w.perfect * 1.3 ? n.q : a <= w.clip * 1.3 ? Math.min(n.q, 1) : 0;
-  if (q) { breakUp(n.b.g, [[V(.08, 1, 0).applyQuaternion(n.b.g.quaternion).normalize(), 0]], V(0, 10, -S.fz * .8), { push: 9, flesh: 'paper', life: 2.6, spin: 2.2, at: n.b.p.clone() }); S.stats.koi++; } points(q ? 500 : 100, q ? 'Streamer split' : '', '');
+  if (q) { breakUp(n.b.g, [[V(.08, 1, 0).applyQuaternion(n.b.g.quaternion).normalize(), 0]], V(0, 10, -S.fz * .8), { push: 9, flesh: 'paper', life: 2.6, spin: 2.2, at: n.b.p.clone() }); S.stats.koi++; snap('koi', q); } points(q ? 500 : 100, q ? 'Streamer split' : '', '');
   n.dir = null; n.hold = 0; n.koi = true; n.b.alive = false; n.b.st = 'gone'; n.b.g.visible = false; answer(n, 'up', q, q ? ['', 'Good', 'Perfect'][q] : 'Let go too soon', '');
 }
 function early() { const S = G.S; S.cool = .27; S.flow = 0; S.ph.miss++; S.arm = Math.max(.01, S.arm - .5); ui.judge('Too early', 'bad'); fx.dull(); }
@@ -97,7 +98,7 @@ function answer(n, dir, q, word, note) {
   const S = G.S, p = S.ph, b = n.b, at = b.p.clone(), k = S.chain; p.hits++; if (q === 2) p.perfect++; if (q) S.flow++; else { S.flow = 0; p.miss++; } S.stats.flow = Math.max(S.stats.flow, S.flow); S.stats.perfects += q === 2 ? 1 : 0; S.seen.slash = 1; S.chain++; S.stats.chain = Math.max(S.stats.chain, S.chain);
   burst(strikeAt(n), q, n.red); ui.judge(word + (note ? ', ' + note : ''), ['bad', 'good', 'perfect'][q]); const worth = [.4, 1, 1.8][q] * (1 + Math.min(S.flow, 20) * .05); S.mult = Math.min(12, S.mult + [0, .3, .6][q]); rumble(q === 2 ? 70 : 35, .3 + .3 * q);
   // height: enough to reach the next beat, plus a little less lift each time
-  const gap = p.notes[0] ? left(p.notes[0]) : .55, spent = Math.min(7, T.arm + S.perk.arm - Math.ceil(S.arm)); S.arm = Math.max(0, S.arm - [1.7, 1.1, .85][q]); const vy = T.airG * gap / 2 + LIFT[Math.max(0, spent)] + [-6, -1, 1][q]; S.vy = Math.max(vy, Math.min(S.vy, 30 - spent * 4));
+  const gap = p.notes[0] ? left(p.notes[0]) : .55, spent = clamp(Math.round((S.armMax - Math.ceil(S.arm)) / S.armMax * 8), 0, 7); S.arm = Math.max(0, S.arm - [1.8, 1.25, 1][q]); const vy = T.airG * gap / 2 + LIFT[Math.max(0, spent)] + [-6, -1, 1][q]; S.vy = Math.max(vy, Math.min(S.vy, 30 - spent * 4));
   fill([0, .02, .042][q] + (n.red && q ? .015 : 0)); S.kick = (n.boss ? 1 : Math.sign(n.at.x)) * [.4, .8, 1.3][q]; if (q && S.flow % 10 === 0) { S.key = 1; fx.roll(); pop('Flow ' + S.flow, 1); }
   S.stop = [.015, .03, .055][q]; S.ts = Math.min(S.ts, [1, .9, .78][q]); S.shake = Math.max(S.shake, [.1, .22, .38][q]); S.punch = .16; if (q === 2) { S.flash = Math.max(S.flash, .1); fx.perfect(S.flow); }
   if (n.red) {
@@ -107,9 +108,9 @@ function answer(n, dir, q, word, note) {
     hero.play(dir, 0, .24); S.x += (at.x - S.x) * .4; S.y += (at.y - 3 - S.y) * .3; strokes.add(at, dir, [5, 7, 10.5][q], -S.fz);
     if (n.koi) { fx.hit(k, q); fx.sheathe && q === 2 && fx.perfect(S.flow); }
     else if (!q && b.type === 'armor' && b.hp > 1) { b.hp = 1; b.helm.visible = false; fx.clang(); release(n); points(40, '', ''); }
-    else { const type = b.type; kill(b, dir, false, k, q); points({ gull: 100, armor: 260, bomber: 220, gold: 900 }[type] * worth, type === 'gold' ? 'Golden gull' : type === 'armor' && q ? 'Helmet splitter' : '', ''); if (type === 'gold') { S.stats.gold++; S.arm = Math.min(T.arm + S.perk.arm, S.arm + 2); heal(); } if (type === 'bomber') { S.vy = S.perk.blast > 1 ? 34 : 24; blast(at); } }
+    else { const type = b.type; kill(b, dir, false, k, q); points({ gull: 100, armor: 260, bomber: 220, gold: 900 }[type] * worth, type === 'gold' ? 'Golden gull' : type === 'armor' && q ? 'Helmet splitter' : '', ''); if (type === 'gold') { S.stats.gold++; snap('gold'); S.arm = Math.min(S.armMax, S.arm + 2); heal(); } if (type === 'bomber') { S.vy = S.perk.blast > 1 ? 34 : 24; blast(at); } }
   }
-  if (S.chain >= 16) S.arm = 0; // every phrase ends
+  if (S.chain >= 13) S.arm = 0; // every phrase ends
   if (S.arm <= 0) pop('Arms spent. Land it', 1);
 }
 // where the marker stands. The boss is its own marker.

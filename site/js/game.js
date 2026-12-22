@@ -1,5 +1,5 @@
 // Entry point: one simulation step, the frame loop, and the menus.
-import { T, STAGES } from './config.js';
+import { T, STAGES, KINDS, TIDES } from './config.js';
 import { G, V, clamp, damp, rnd, freshState } from './state.js';
 import { W, U, surf, phiOfX, heightAt } from './wave.js';
 import { hero, parts, strokes, wake, birds, boss, kois, fish, whale, scene, post, view, resize, render, resetWaves, syncWaves, palette, cam, setDetail, frameFor } from './world.js';
@@ -8,15 +8,16 @@ import { ride, fly, speed } from './physics.js';
 import { swordStep, moveBirds, threats, spawn } from './combat.js';
 import { beatStep, beatLock, phraseStep, beat, noteRings, nextNote } from './rhythm.js';
 import { bossStep, bandUniform, startBoss, bossThreat } from './boss.js';
-import { stageStep, moveProps, nextStage, bank, clearProps, runTarget } from './rules.js';
+import { stageStep, moveProps, nextStage, bank, clearProps, runTarget, takeBoon } from './rules.js';
 import { camStep, camReset, camDress } from './camera.js';
-import { hud, menu, results, ui } from './hud.js';
+import { hud, menu, results, ui, today, progress } from './hud.js';
 import { openMenu, closeMenu, onAction, menuPad, padIdle, syncSettings, dressing } from './menu.js';
 import { opt, saveOpt, LEVEL } from './settings.js';
 import { makeBot } from './bot.js';
 import { inkStep } from './ink.js';
 import { takoStep, clearTako, startTako, takoThreats } from './tako.js';
 import { attach, debrisStep, clearDebris } from './destruct.js';
+import { albumStep, albumClear } from './album.js';
 import * as snd from './audio.js';
 
 const $ = id => document.getElementById(id), _s = V();
@@ -60,14 +61,21 @@ export function step(real) {
 // ---------- menus ----------
 attach(scene);
 const title = makeBot(1, .1), leaveFocus = () => { document.activeElement?.blur?.(); window.focus(); clear(); padIdle(); };
-function begin() { snd.start(); G.bot = null; G.mode = 'play'; reset(); closeMenu(); snd.pause(false); $('over').hidden = true; $('hud').hidden = false; $('hud').style.visibility = ''; leaveFocus(); last = performance.now(); ui.shout(STAGES[0].name, ''); }
+// Today's wave: two powers and a tide, picked by the date, always on normal difficulty
+let daily = false;
+function setSail() {
+  const S = G.S; G.rookie = !progress.runs; albumClear(); let sub = '';
+  if (daily) { let h = 7; for (const c of today()) h = (h * 31 + c.charCodeAt(0)) >>> 0; const l = KINDS.slice(1), a = l[h % l.length], b = l[(h % l.length + 1 + (h >>> 8) % (l.length - 1)) % l.length]; S.daily = true; S.tide = (h >>> 16) % 3; Object.assign(S, { hp: 4, maxHp: 4, gap: 1, pts: 1 }); takeBoon(a); takeBoon(b); sub = a.name + ' and ' + b.name.toLowerCase() + '. ' + TIDES[S.tide][0]; } else S.tide = progress.on;
+  if (S.tide > 0) S.gap *= .72; if (S.tide > 1) S.tight = .82; if (S.tide > 2) S.hp = S.maxHp = Math.max(1, S.hp - 1); ui.shout(daily ? 'Today’s wave' : STAGES[0].name, sub || (S.tide ? TIDES[S.tide][0] : ''));
+}
+function begin() { snd.start(); G.bot = null; G.mode = 'play'; reset(); closeMenu(); snd.pause(false); $('over').hidden = true; $('hud').hidden = false; $('hud').style.visibility = ''; leaveFocus(); last = performance.now(); setSail(); }
 function pause() { if (G.mode !== 'play') return; G.mode = 'paused'; snd.pause(true); $('hud').style.visibility = 'hidden'; $('plead').textContent = 'The wave will wait. ' + G.S.score.toLocaleString('en') + ' points so far.'; openMenu('pause'); }
 function resume() { G.mode = 'play'; $('hud').style.visibility = ''; closeMenu(); snd.pause(false); leaveFocus(); last = performance.now(); }
 function toMenu() { snd.pause(false); snd.silence(); G.mode = 'title'; G.bot = title; reset(); last = performance.now(); $('hud').hidden = $('over').hidden = true; menu(); openMenu('title'); }
 function finish(how) { bank(false); G.mode = 'over'; results(how); if (how !== 'won') snd.fx.end(); snd.silence(); $('hud').hidden = true; $('over').hidden = false; $('again').focus(); if (how !== 'won') { G.bot = title; reset(); } }
 on.pause = pause; on.again = begin; const toggle = k => { opt.mute[k] = !opt.mute[k]; saveOpt(); syncSettings(); snd.levels(); }; on.mute = () => toggle('volume');
 document.addEventListener('click', e => { const b = e.target.closest('[data-mute]'); if (b) { toggle(b.dataset.mute); if (G.mode === 'play') b.blur(); } });
-onAction({ play: begin, resume, quit: toMenu, changed(k) { if (k === 'picture') setDetail(); if (k in opt.mute) { opt.mute[k] = false; opt.mute.volume = k === 'volume' ? false : opt.mute.volume; saveOpt(); syncSettings(); } if (k === 'all') setDetail(); snd.levels(); if (G.mode === 'paused') render(); } });
+onAction({ play() { daily = false; begin(); }, daily() { daily = true; begin(); }, again: begin, resume, quit: toMenu, changed(k) { if (k === 'picture') setDetail(); if (k in opt.mute) { opt.mute[k] = false; opt.mute.volume = k === 'volume' ? false : opt.mute.volume; saveOpt(); syncSettings(); } if (k === 'all') setDetail(); snd.levels(); if (G.mode === 'paused') render(); } });
 $('again').onclick = begin; $('tomenu').onclick = toMenu; $('pbtn').onclick = pause;
 addEventListener('resize', () => { if (G.mode === 'paused') render(); });
 
@@ -77,10 +85,10 @@ let fN = 0, fT = 0; const fps = raw => { $('fps').hidden = !opt.fps; fN++; fT +=
 function loop(now) {
   requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; if (G.mode !== 'play') menuPad(); if (G.mode === 'paused' || document.hidden) return;
   fps(raw); const dt = clamp(raw, .001, .05) * (G.mode === 'play' ? opt.speed / 100 : 1), n = Math.ceil(dt / .0125), mode = G.mode; if (mode === 'play') beatLock(raw, dt); for (let i = 0; i < n && G.mode === mode; i++) step(dt / n);
-  if (G.mode !== 'play' && (G.S.stage > 1 || G.S.over) && !G.S.final) reset(); frameFor(G.mode === 'title'); if (!window.__NODRAW) render(); hud();
+  if (G.mode !== 'play' && (G.S.stage > 1 || G.S.over) && !G.S.final) reset(); frameFor(G.mode === 'title'); if (!window.__NODRAW) { render(); albumStep($('c')); } hud();
   // draw fewer pixels on slow machines
   if (opt.picture !== 'auto') return; if (raw > .021 && raw < .2) slow++; else slow = Math.max(0, slow - .5); if (slow > 70 && view.dpr > .65) { view.dpr = Math.max(.65, view.dpr * .8); slow = 0; resize(); }
 }
 reset(); G.bot = title; $('load').hidden = true; openMenu('title'); setTimeout(snd.prepare, 400);
-window.game = { startTako, takoThreats, pal: i => palette(STAGES[i], 1), rings: noteRings, G, T, W, step, render, hud, begin, reset, makeBot, threats, bossThreat, startBoss, nextStage, runTarget, beat, beatNow: snd.beatNow, whale, birds, boss, cam, hero };
+window.game = { albumStep, album: () => import('./album.js'), progress, setDaily: v => daily = v, startTako, takoThreats, pal: i => palette(STAGES[i], 1), rings: noteRings, G, T, W, step, render, hud, begin, reset, makeBot, threats, bossThreat, startBoss, nextStage, runTarget, beat, beatNow: snd.beatNow, whale, birds, boss, cam, hero };
 if (!window.__TEST) requestAnimationFrame(loop);

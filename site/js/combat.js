@@ -1,6 +1,6 @@
 // Sword, deflects, and the gulls.
 import { T, STAGES } from './config.js';
-import { G, V, clamp, rnd, pick } from './state.js';
+import { G, V, clamp, rnd, pick, grit } from './state.js';
 import { W, arcLen, heightAt } from './wave.js';
 import { hero, parts, strokes, birds, kois } from './world.js';
 import { points, pop, hurt, heal, smashNear } from './rules.js';
@@ -37,7 +37,7 @@ export function impact(p, dir, size) { const S = G.S; S.stop = size > 10 ? .085 
 function cut(b, dir) { // on the water: low gulls, and counters after a deflect
   const S = G.S, p = b.p, type = b.type; S.seen.slash = 1; impact(p, dir, 8);
   if (b.st === 'stun') { kill(b, dir); S.stats.counters++; points(420, 'Counter', 'counter'); S.seen.counter = 1; if (++S.focus >= S.perk.heal) { S.focus = 0; heal(); } return; }
-  kill(b, dir); points(120, 'Low cut', 'low'); if (type === 'bomber') blast(p); if (type === 'gold') { S.stats.gold++; heal(); }
+  kill(b, dir); points(120, 'Low cut', 'low'); grit(.5); if (type === 'bomber') blast(p); if (type === 'gold') { S.stats.gold++; heal(); }
 }
 export function blast(p) { const S = G.S; fx.boom(); S.shake = 1; S.flash = .5; parts.burst(p, 26, 30, 4, .7, 3, V(0, 0, -S.fz)); parts.burst(p, 20, 26, 3, .8, 2, V(0, 0, -S.fz)); const n = birds.filter(o => live(o) && o.st !== 'note' && o.p.distanceTo(p) < 27 * S.perk.blast).map(o => kill(o, 'side')).length; if (n) points(150 * n, n + ' caught in the blast', 'blast'); }
 export function kill(b, dir, quiet, pitch = 0, q = 1) {
@@ -51,7 +51,7 @@ export function settle(from, big) {
   const S = G.S, moved = S.mode === 'wave' && Math.abs(S.phi - from) * arcLen(S.phi, S.z) > (big ? 11 : 7.5);
   if (S.parryT > 0) {
     burst(S.pos.clone().add(V(0, 5, -2)), 2, true); S.parryT = 0; S.parryAge = 9; S.stats.deflects++; S.seen.parry = 1; S.stop = .075; S.ts = .45; S.shake = Math.max(S.shake, .45); fx.parry(big); hero.play('deflect');
-    const p = S.pos.clone().add(V(0, 3.2, -2.5)); parts.burst(p, 22, 30, .8, .4, 4, V(0, 3, -S.fz)); parts.burst(p, 8, 18, .9, .35, 0, V(0, 3, -S.fz)); points(160, 'Deflect', ''); if (S.mode === 'air') { S.vy = Math.max(S.vy, 7); S.arm = Math.min(T.arm + S.perk.arm, S.arm + 1); } return 'deflect';
+    const p = S.pos.clone().add(V(0, 3.2, -2.5)); parts.burst(p, 22, 30, .8, .4, 4, V(0, 3, -S.fz)); parts.burst(p, 8, 18, .9, .35, 0, V(0, 3, -S.fz)); points(160, 'Deflect', ''); if (S.mode === 'air') { S.vy = Math.max(S.vy, 7); S.arm = Math.min(S.armMax, S.arm + 1); } else grit(1); return 'deflect';
   }
   if (moved || S.safe > 0) { if (moved) points(120, 'Slipped it', 'slip'); return 'miss'; }
   hurt(); return 'hit';

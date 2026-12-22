@@ -8,6 +8,7 @@ import { points, smashBoat, smashJunk } from './rules.js';
 import { bossInk } from './boss.js';
 import { inkTako } from './tako.js';
 import { rumble } from './input.js';
+import { snap } from './album.js';
 import { ui } from './hud.js';
 import { fx } from './audio.js';
 import { T } from './config.js';
@@ -32,7 +33,7 @@ export function inkStep(real) {
 function sheathe() {
   const S = G.S, n = Math.min(S.sp.n, 24); S.sp = null; S.key = 0; S.split = 1; S.stop = .16; S.shake = 1.3; S.flash = .5; S.ts = .35; hero.play('flourish'); fx.sheathe(); rumble(400, 1); let hit = 0;
   const reach = Math.ceil(n * .9); for (const b of birds) if (b.st === 'held') { if (hit < reach) { kill(b, pick(['side', 'up', 'down']), false, hit, 2); hit++; } else { b.st = 'fly'; b.home = { x: b.p.x, y: b.p.y + 15, rz: 50 }; } }
-  if (n > 2) { for (const o of boats) if (o.on && S.z - o.z < 150 && S.z > o.z - 10) { smashBoat(o, 'cut', 'side'); hit++; } for (const o of flotsam) if (o.on && S.z - o.z < 150) { smashJunk(o); hit++; } bossInk(n); inkTako(); }
+  if (n > 2) { for (const o of boats) if (o.on && S.z - o.z < 150 && S.z > o.z - 10) { smashBoat(o, 'cut', 'side'); hit++; } for (const o of flotsam) if (o.on && S.z - o.z < 150) { smashJunk(o); hit++; } bossInk(n); inkTako(); snap('ink', n, .22); }
   S.stats.inkBest = Math.max(S.stats.inkBest, n); points(140 * n + 160 * hit, n >= 18 ? 'One stroke, master' : 'One stroke', ''); S.mult = Math.min(12, S.mult + 1.5);
-  if (S.mode === 'air') { S.vy = Math.max(S.vy, 24); S.arm = T.arm + S.perk.arm; startPhrase(); } else { S.fz = Math.min(T.maxV, S.fz + 14); }
+  if (S.mode === 'air') { S.vy = Math.max(S.vy, 24); S.arm = S.armMax; startPhrase(); } else { S.fz = Math.min(T.maxV, S.fz + 14); }
 }

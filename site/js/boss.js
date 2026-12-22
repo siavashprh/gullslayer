@@ -1,5 +1,6 @@
 // The albatross: three lives. Break its guard by cutting where it is open, or break its
 // posture by deflecting; either way, only a finishing cut takes a life.
+import { snap } from './album.js';
 import { T } from './config.js';
 import { G, V, clamp, rnd } from './state.js';
 import { W, surf, heightAt } from './wave.js';
@@ -18,7 +19,7 @@ export function startBoss() {
 const to = (st) => { const B = G.S.B; B.st = st; B.t = 0; };
 export const bossOpen = () => { const { S } = G, B = S.B; return !!B && (B.st === 'stalk' || B.st === 'stun') && boss.p.distanceTo(S.pos) < T.bossReach; };
 
-function breakGuard() { const S = G.S, B = S.B; to('stun'); B.post = 100; S.ts = .25; S.flash = .3; S.arm = Math.min(T.arm + S.perk.arm, S.arm + 3); fx.breakPosture(); pop('Guard broken', 1); parts.burst(boss.p, 26, 34, 2.4, .8, 4, V(0, 4, -S.fz)); }
+function breakGuard() { const S = G.S, B = S.B; to('stun'); B.post = 100; S.ts = .25; S.flash = .3; S.arm = Math.min(S.armMax, S.arm + 3); fx.breakPosture(); pop('Guard broken', 1); parts.burst(boss.p, 26, 34, 2.4, .8, 4, V(0, 4, -S.fz)); }
 export function bossInk(n) { const S = G.S, B = S.B; if (!B || B.st === 'dead' || B.st === 'enter') return; B.flinch = 1; if (B.st === 'stun') return; B.hp -= n * .28; B.post = Math.min(99, B.post + n * 1.5); parts.burst(boss.p, 50, 34, 3, 1.3, 1, V(0, 5, -S.fz * .9), 4); fx.screech(); if (B.hp <= 0) { B.hp = 0; breakGuard(); } else if (B.st === 'strike' || B.st === 'gust') { S.band.on = 0; to('stalk'); B.next = 3; } }
 export function bossDeflect(q) { const B = G.S.B; B.flinch = 1; B.post += T.bossPosture * [.25, .5, .75][q]; if (B.post >= 100) breakGuard(); }
 export function bossCut(dir, q, blocked) {
@@ -31,7 +32,7 @@ export function bossCut(dir, q, blocked) {
   if (!blocked && q) { impact(p, dir, 11 + 3 * q); fx.hit(S.chain, q); B.hp -= q === 2 ? 1.5 : 1; B.flinch = 1; B.post = Math.min(99, B.post + 4 * q); points(300 * q, '', ''); parts.burst(p, 26, 24, 2.1, 1.2, 1, V(0, 5, -S.fz * .9), 4); if (B.hp <= 0) breakGuard(); }
   else { impact(p, dir, 9); fx.clang(); S.arm = Math.max(0, S.arm - .6); parts.burst(p, 10, 22, 1.2, .5, 4, V(0, 4, -S.fz)); }
 }
-function die() { const S = G.S, B = S.B; to('dead'); S.band.on = 0; S.final = 'ready'; S.stats.won = true; points(8000, 'Albatross slain', 'boss'); shout('Gullslayer', 'One last launch'); fx.end(); breakUp(boss.g, bladePlanes('side', 3), V(0, 16, -S.fz * .9), { push: 13, life: 5, spin: 1.6, at: boss.p.clone() }); boss.g.visible = false; parts.burst(boss.p, 90, 44, 4, 2, 1, V(0, 6, -S.fz * .9), 3); parts.burst(boss.p, 24, 34, 7, .9, 2, V(0, 0, -S.fz)); }
+function die() { const S = G.S, B = S.B; to('dead'); S.band.on = 0; S.final = 'ready'; S.stats.won = true; snap('slain', 1, .5); points(8000, 'Albatross slain', 'boss'); shout('Gullslayer', 'One last launch'); fx.end(); breakUp(boss.g, bladePlanes('side', 3), V(0, 16, -S.fz * .9), { push: 13, life: 5, spin: 1.6, at: boss.p.clone() }); boss.g.visible = false; parts.burst(boss.p, 90, 44, 4, 2, 1, V(0, 6, -S.fz * .9), 3); parts.burst(boss.p, 24, 34, 7, .9, 2, V(0, 0, -S.fz)); }
 
 const S0 = () => G.S;
 export const bossThreat = () => { const B = G.S.B; return B && B.st === 'strike' ? { red: true, p: S0().pos.clone().add(V(B.n % 2 ? 5 : -5, 7, -2)), left: B.hitAt - B.t, big: true } : null; };

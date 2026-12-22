@@ -5,7 +5,7 @@ export const T = {
   // air
   airG: 26, kick: 7, pop: 25, airAcc: 20, spin: 8.6, flip: 7.4, spinAcc: 34, level: 7, tol: .75,
   // sword
-  arm: 8, bossReach: 80,
+  arm: 5, grit: 3, bossReach: 80, // cuts in a jump: a base, plus what riding earns
   // rhythms, as beats between gulls; one is drawn after another through a jump
   patterns: [
     [[1, 1, 1, 1], [1, 1, 2], [2, 1, 1]],
@@ -35,6 +35,9 @@ export const SPACE = { mood: 3, sunAt: [.66, .40], rain: 0, deep: '#10203f', mid
 
 export const RANKS = ['', 'Ripple', 'Swell', 'Breaker', 'Monster', 'Great wave'];
 
+// Each win opens the next tide. Rules add up.
+export const TIDES = [['First tide', 'The sea as it is'], ['Second tide', 'Faster rhythms, quicker attacks'], ['Third tide', 'Tighter timing'], ['Fourth tide', 'One breath fewer'], ['Spring tide', 'Red diamonds everywhere']];
+
 // Three are open at a time. Finishing one brings in the next and may unlock a sash.
 export const GOALS = [
   ['Deflect 5 attacks in one run', s => s.deflects >= 5], ['Cut 6 gulls in one jump', s => s.chain >= 6], ['Reach the albatross', s => s.stage >= 3],
@@ -44,7 +47,7 @@ export const GOALS = [
   ['Cut 80 gulls in one run', s => s.gulls >= 80], ['Deflect 20 attacks in one run', s => s.deflects >= 20], ['Spin and flip in the same jump', s => s.both],
   ['Bank 60,000 in one landing', s => s.bank >= 60000], ['Slay it with 3 breaths left', s => s.won && s.hp >= 3], ['Reach the albatross unhurt', s => s.stage >= 3 && s.hurtBefore === 0],
   ['Finish a shrine run', s => s.shrines >= 1], ['Collect 60 lanterns in one run', s => s.lanterns >= 60], ['Carry 4 powers at once', s => s.boons >= 4], ['Finish 4 shrine runs in one run', s => s.shrines >= 4],
-  ['Keep a flow of 15', s => s.flow >= 15], ['Spend the ink', s => s.inks >= 1], ['Make 20 cuts with one pot of ink', s => s.inkBest >= 20], ['Split 5 carp streamers in one run', s => s.koi >= 5], ['Slice the octopus', s => s.tako], ['Smash 40 things in one run', s => s.smashed >= 40], ['Sink 5 boats in one run', s => s.boats >= 5], ['Play a perfect phrase', s => s.phrases >= 1], ['Hit 60 perfect cuts in one run', s => s.perfects >= 60]
+  ['Keep a flow of 15', s => s.flow >= 15], ['Spend the ink', s => s.inks >= 1], ['Make 20 cuts with one pot of ink', s => s.inkBest >= 20], ['Split 5 carp streamers in one run', s => s.koi >= 5], ['Fill 6 pages of the album', s => s.album >= 6], ['Win on the second tide', s => s.won && s.tide >= 1], ['Slice the octopus', s => s.tako], ['Smash 40 things in one run', s => s.smashed >= 40], ['Sink 5 boats in one run', s => s.boats >= 5], ['Play a perfect phrase', s => s.phrases >= 1], ['Hit 60 perfect cuts in one run', s => s.perfects >= 60]
 ];
 export const SASHES = [['Vermilion', '#c63d28', 0], ['Indigo', '#2f6fa8', 3], ['Gold', '#d99a2b', 6], ['Paper', '#f3e8cf', 10], ['Ink', '#18243c', 15]];
 

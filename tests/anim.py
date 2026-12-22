@@ -1,4 +1,4 @@
-import sys; sys.path.insert(0,'/home/claude/surf/tests')
+import sys; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from test import *
 import cv2,numpy as np,base64
 JS='''([name,k,air])=>{const g=game,G=g.G,h=g.hero,S=G.S;const out=[];h.a=null;h.n[name]=k-1;for(const b of g.birds)b.g.visible=false;h.g.position.set(0,120,0);h.g.quaternion.identity();S.pos.set(0,120,0);

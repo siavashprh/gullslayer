@@ -26,28 +26,71 @@ button:hover{background:#fff8e4}button:focus-visible{outline:3px solid var(--red
 <p id="nogl" hidden style="position:fixed;inset:40% 24px auto;text-align:center">This game needs WebGL 2, which this browser has turned off or doesn't support. Try a current Chrome, Edge, Firefox or Safari.</p>
 
 <style>
-/* a print's title cartouche, pinned to the left edge so the wave stays visible */
 .card{position:fixed;background:var(--paper);border:2px solid var(--ink);outline:2px solid var(--paper);box-shadow:0 0 0 4px var(--ink);padding:28px 30px;max-height:calc(100% - 32px);overflow:auto;touch-action:pan-y}
-#title{left:clamp(16px,5vw,72px);top:50%;transform:translateY(-50%);width:min(420px,calc(100% - 32px))}
-#title h1{font-size:clamp(46px,7vw,64px);margin-bottom:10px}
-#title>p{margin-bottom:18px}
-.keys{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin-bottom:22px;font-size:16px}
-.keys dt{font-weight:800;color:var(--red)}.keys dd{margin:0}
-.gh{font-size:22px;margin-bottom:4px}.gh small{font:600 14px "Shippori Mincho",Georgia,serif;margin-left:6px}.gl{list-style:none;padding:0;margin-bottom:14px;font-size:16px;line-height:1.45}.gl li::before{content:"○ ";color:var(--red)}.gl li.ok{color:var(--red);font-weight:800}.gl li.ok::before{content:"● "}
-#sashes{display:flex;gap:2px;margin:0 0 14px -7px}#sashes button{width:44px;min-height:44px;padding:0;border:0;background:none;position:relative}#sashes button::before{content:"";position:absolute;inset:8px;border-radius:50%;background:var(--c);border:2px solid var(--ink)}#sashes [aria-pressed=true]::after{content:"";position:absolute;inset:3px;border:2px solid var(--ink);border-radius:50%}#sashes :disabled{opacity:.28;cursor:default}
 .row{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-.tk{display:none}.touch .tk{display:grid}.touch .kk{display:none}
-@media(max-height:620px){.card{padding:16px 22px}#title h1{font-size:40px}.keys{font-size:15px;margin-bottom:12px}#title>p{margin-bottom:10px;font-size:15px}}
-@media(max-width:560px){#title{top:auto;bottom:22px;transform:none}}
+.gl{list-style:none;padding:0;font-size:16px;line-height:1.5}.gl li{padding-left:22px;position:relative}.gl li::before{content:"○";color:var(--red);position:absolute;left:0}.gl li.ok{color:var(--red)}.gl li.ok::before{content:"●"}
+.tk{display:none!important}.touch .tk{display:grid!important}.touch .kk{display:none!important}
+/* the menu is the paper margin of the print: a full-height strip, with the picture running beside it */
+#menu{position:fixed;inset:0 auto 0 0;width:min(400px,100%);background:var(--paper);border-right:3px solid var(--ink);box-shadow:5px 0 0 var(--paper),7px 0 0 var(--ink);padding:clamp(18px,6vh,56px) 34px 22px;overflow:auto;touch-action:pan-y;display:flex;flex-direction:column}
+#mhead{font-size:clamp(44px,8vh,66px);margin-bottom:6px}
+#menu .lead{margin-bottom:clamp(14px,4vh,34px)}[data-ctx=pause] .t,[data-ctx=title] .p{display:none!important}
+#menu nav{display:grid;gap:4px;margin-inline:-16px}
+#menu nav button,#back{border:0;background:none;text-align:left;font:400 clamp(24px,4vh,31px)/1.2 "Yuji Boku","Shippori Mincho",Georgia,serif;padding:8px 16px;min-height:48px;border-radius:0}
+#menu nav button:hover,#back:hover{background:#e6d6b0}
+#menu nav button:focus,#back:focus{outline:0;background:var(--red);color:#fff6e2;clip-path:polygon(0 6%,97% 0,100% 88%,3% 100%)}
+#menu h2{font-size:32px;margin-bottom:12px}
+#menu h3{font-size:18px;font-weight:800;margin:18px 0 4px}
+#back{margin:16px -16px 0;font-size:24px;align-self:start}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:7px 16px;font-size:16px;line-height:1.35}.keys dt{font-weight:800;color:var(--red)}.keys dd{margin:0}
+.tips{padding:0;list-style:none;display:grid;gap:10px;font-size:16px;line-height:1.4}
+#foot{margin-top:auto;padding-top:20px;font-size:16px}
+#sashes{display:flex;gap:2px;margin-left:-7px}#sashes button{width:44px;min-height:44px;padding:0;border:0;background:none;position:relative}#sashes button::before{content:"";position:absolute;inset:8px;border-radius:50%;background:var(--c);border:2px solid var(--ink)}#sashes [aria-pressed=true]::after{content:"";position:absolute;inset:3px;border:2px solid var(--ink);border-radius:50%}#sashes :disabled{opacity:.28;cursor:default}
+.set{display:grid;gap:18px}.set fieldset{border:0;padding:0}.set legend,.set .lb{font-weight:800;padding:0;display:flex;justify-content:space-between;width:100%}
+.set input[type=range]{width:100%;height:36px;accent-color:var(--red);margin:0;touch-action:none}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);border:2px solid var(--ink);margin-top:5px}.seg label{position:relative;text-align:center;cursor:pointer}.seg input{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%;cursor:pointer}
+.seg span{display:block;padding:9px 4px;border-left:2px solid var(--ink)}.seg label:first-child span{border-left:0}.seg :checked+span{background:var(--ink);color:var(--paper)}.seg :focus-visible+span,.set :focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.sw{display:flex;justify-content:space-between;align-items:center;min-height:44px;font-weight:800;cursor:pointer}.sw input{width:26px;height:26px;accent-color:var(--red)}
+.set small{display:block;font-size:15px;line-height:1.35;margin-top:4px}
+@media(max-width:640px){#menu{width:100%;border:0;box-shadow:none}#menu[data-ctx=title]:not(:has([data-page=home][hidden])){inset:auto 0 0;border-top:3px solid var(--ink);box-shadow:0 -5px 0 var(--paper),0 -7px 0 var(--ink);padding-top:22px;max-height:78%}}
+@media(max-height:560px){#menu{padding-block:14px}#mhead{font-size:36px}#menu .lead{margin-bottom:8px;font-size:15px}#menu nav button{min-height:44px;padding-block:4px;font-size:22px}}
 </style>
-<section id="title" class="card">
-  <h1>Gullslayer</h1>
-  <p>Ride the wave, launch off its lip, and cut down the gulls. They fight back.</p>
-  <dl class="keys kk"><dt>← →</dt><dd>Carve, or spin in the air</dd><dt>↑ ↓</dt><dd>Flip, and change your cut</dd><dt>Space</dt><dd>Hold on the climb, release at the lip</dd><dt>J or click</dt><dd>Slash</dd><dt>K or right click</dt><dd>Deflect, as the ring closes</dd></dl>
-  <dl class="keys tk"><dt>Stick</dt><dd>Carve, or spin and flip in the air</dd><dt>Jump</dt><dd>Hold on the climb, release at the lip</dd><dt>Slash</dt><dd>Cut the circled gull</dd><dt>Deflect</dt><dd>Tap as the ring closes</dd></dl>
-  <h2 class="gh">Goals <small id="gcount"></small></h2><ul id="goals" class="gl"></ul>
-  <div id="sashes" role="group" aria-label="Sash colour"></div>
-  <div class="row"><button id="go" class="main b">Paddle out</button><span id="best"></span></div>
+<section id="menu" data-ctx="title" aria-label="Menu">
+  <div data-page="home">
+    <h1 id="mhead">Gullslayer</h1>
+    <p class="lead t">Ride the wave, launch off its lip, and cut down the gulls. They fight back.</p>
+    <p class="lead p" id="plead"></p>
+    <nav>
+      <button class="t" data-act="play" id="go">Paddle out</button>
+      <button class="p" data-act="resume" id="resume">Keep riding</button>
+      <button class="p" data-act="play" id="restart">Start over</button>
+      <button data-go="how">How to play</button>
+      <button data-go="goals">Goals and sashes</button>
+      <button data-go="settings">Settings</button>
+      <button class="p" data-act="quit" id="quit">Main menu</button>
+    </nav>
+  </div>
+  <div data-page="how" hidden>
+    <h2>How to play</h2>
+    <dl class="keys kk"><dt>← →</dt><dd>Carve, or spin in the air</dd><dt>↑ ↓</dt><dd>Flip, and change your cut</dd><dt>Space</dt><dd>Hold on the climb, release at the lip. In the air, tuck to spin faster</dd><dt>J or click</dt><dd>Slash the circled gull</dd><dt>K or right click</dt><dd>Deflect, as the ring closes</dd><dt>Esc</dt><dd>Pause</dd></dl>
+    <dl class="keys tk"><dt>Stick</dt><dd>Carve, or spin and flip in the air</dd><dt>Jump</dt><dd>Hold on the climb, release at the lip</dd><dt>Slash</dt><dd>Cut the circled gull</dd><dt>Deflect</dt><dd>Tap as the ring closes</dd></dl>
+    <h3>Worth knowing</h3>
+    <ul class="tips"><li>Vary your cuts. Repeating one tires your arms twice as fast.</li><li>Deflect a gull and it hangs open. Three counter cuts give back a breath.</li><li>Helmets split with ↓ and slash.</li><li>When the next wave rises on your left, hold ↑ as you leave the lip to fly over to it.</li><li>Let go of every key before you land.</li></ul>
+  </div>
+  <div data-page="goals" hidden>
+    <h2>Goals</h2>
+    <p id="gcount" style="margin-bottom:8px"></p><ul id="goals" class="gl"></ul>
+    <h3>Your sash</h3><div id="sashes" role="group" aria-label="Sash colour"></div><p id="snext" style="font-size:15px"></p>
+  </div>
+  <div data-page="settings" class="set" hidden>
+    <h2 style="margin:0">Settings</h2>
+    <div><label class="lb" for="vol">Volume <span id="volv"></span></label><input type="range" id="vol" min="0" max="100" step="5" data-opt="volume"></div>
+    <div><label class="lb" for="mus">Music <span id="musv"></span></label><input type="range" id="mus" min="0" max="100" step="5" data-opt="music"></div>
+    <fieldset><legend>Deflect timing</legend><div class="seg"><label><input type="radio" name="df" value="easy" data-opt="deflect"><span>Relaxed</span></label><label><input type="radio" name="df" value="normal" data-opt="deflect"><span>Normal</span></label><label><input type="radio" name="df" value="hard" data-opt="deflect"><span>Strict</span></label></div></fieldset>
+    <fieldset><legend>Picture</legend><div class="seg"><label><input type="radio" name="pq" value="auto" data-opt="picture"><span>Auto</span></label><label><input type="radio" name="pq" value="sharp" data-opt="picture"><span>Sharp</span></label><label><input type="radio" name="pq" value="fast" data-opt="picture"><span>Fast</span></label></div><small>Auto lowers the detail if the game stutters.</small></fieldset>
+    <label class="sw">Camera shake and flashes <input type="checkbox" data-opt="motion"></label>
+  </div>
+  <button id="back" hidden>Back</button>
+  <p id="foot" class="t"><span id="best"></span></p>
 </section>
 
 <style>
@@ -82,18 +125,18 @@ button:hover{background:#fff8e4}button:focus-visible{outline:3px solid var(--red
 .pad{display:none}.touch .pad{display:grid;place-items:center;position:absolute;pointer-events:auto;touch-action:none;border:2px solid var(--ink);background:#f3e8cfb8;border-radius:50%}
 #stick{left:22px;bottom:26px;width:132px;height:132px}#stick i{width:54px;height:54px;border-radius:50%;background:var(--ink)}
 #tj{right:112px;bottom:22px;width:86px;height:86px;padding:0}#ts{right:20px;bottom:84px;width:98px;height:98px;padding:0;background:#b93522d0!important;color:#fff6e2}#tp{right:124px;bottom:122px;width:86px;height:86px;padding:0;font-size:16px}
-@media(max-width:640px){#pops{left:50%;top:27%}#pops p:nth-child(odd){top:0}#pops p:nth-child(even){top:32px}#pops p:not(.big){font-size:19px}#shout{top:19%}#score{font-size:25px}#sc{min-width:0;left:10px;top:10px}#btns{right:10px;top:10px}#btns #mute{display:none}#combo{right:10px;top:64px}#rank{font-size:21px}#boss{top:122px;width:70vw}#pops p.big{font-size:27px}}
+@media(max-width:640px){#pops{left:50%;top:27%}#pops p:nth-child(odd){top:0}#pops p:nth-child(even){top:32px}#pops p:not(.big){font-size:19px}#shout{top:19%}#score{font-size:25px}#sc{min-width:0;left:10px;top:10px}#btns{right:10px;top:10px}#combo{right:10px;top:64px}#rank{font-size:21px}#boss{top:122px;width:70vw}#pops p.big{font-size:27px}}
 .touch #spd{bottom:auto;top:16px}.touch #hint{bottom:210px}.touch #cb,.touch #arm{bottom:190px}
 @media(max-width:640px){.touch #spd{top:112px;left:10px;transform:none}}
-#over,#pause{left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,calc(100% - 32px));text-align:center}
-#over h2,#pause h2{font-size:36px;margin-bottom:8px}#ovs{font-size:60px;color:var(--red);line-height:1.1}
+#over{left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,calc(100% - 32px));text-align:center}
+#over h2{font-size:36px;margin-bottom:8px}#ovs{font-size:60px;color:var(--red);line-height:1.1}
 #ovl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 12px;margin:14px 0 16px}#ovl dt{font-size:15px}#ovl dd{margin:0;font-size:25px;font-weight:800;line-height:1.2}
-#over .row,#pause .row{justify-content:center}
+#over .row{justify-content:center}
 </style>
 <div id="hud" hidden>
   <div id="sc" class="tag"><span id="score" class="b">0</span><span id="time"></span><div id="hp" role="img"></div></div>
   <div id="boss" hidden><p class="b">Albatross <span id="bosslife"></span></p><div><i id="bossbar" style="width:100%"></i></div><div class="po"><i id="bosspost" style="width:0"></i></div></div>
-  <div id="btns"><button id="mute" aria-pressed="false">Sound on</button><button id="pbtn">Pause</button></div>
+  <div id="btns"><button id="pbtn">Menu</button></div>
   <div id="combo"><span id="rank" class="b"></span><span id="pend"></span></div>
   <div id="ouch"></div><div id="ret"><span id="arrow"></span></div><div id="rings"><div><i></i></div><div><i></i></div><div><i></i></div></div>
   <div id="pops" class="b"><p></p><p></p><p></p><p></p><p></p></div>
@@ -103,8 +146,7 @@ button:hover{background:#fff8e4}button:focus-visible{outline:3px solid var(--red
   <div id="spd" class="tag"><span id="speed"></span><span id="high"></span></div>
   <div id="stick" class="pad"><i></i></div><button id="tj" class="pad b">Jump</button><button id="ts" class="pad b">Slash</button><button id="tp" class="pad b">Deflect</button>
 </div>
-<section id="pause" class="card" hidden><h2>Paused</h2><p style="margin-bottom:18px">The wave will wait.</p><div class="row"><button id="resume" class="main b">Keep riding</button><button id="restart">Start over</button></div></section>
-<section id="over" class="card" hidden><h2 id="ovh"></h2><p id="ovs" class="b"></p><p id="ovb"></p><dl id="ovl"></dl><ul id="ovg" class="gl" style="text-align:left;width:max-content;max-width:100%;margin-inline:auto"></ul><div class="row"><button id="again" class="main b">Ride again</button></div></section>
+<section id="over" class="card" hidden><h2 id="ovh"></h2><p id="ovs" class="b"></p><p id="ovb"></p><dl id="ovl"></dl><ul id="ovg" class="gl" style="text-align:left;width:max-content;max-width:100%;margin:0 auto 16px"></ul><div class="row"><button id="again" class="main b">Ride again</button><button id="tomenu">Main menu</button></div></section>
 <script type="module" src="js/game.js"></script>
 </body>
 </html>

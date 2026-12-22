@@ -1,5 +1,5 @@
 """Plays full runs without drawing. usage: play.py [runs]"""
-import sys; sys.path.insert(0,'/home/claude/surf/tests')
+import sys; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from test import *
 JS='''([skill,slip])=>{const g=game,G=g.G;g.begin();G.bot=g.makeBot(skill,slip);let m='',t0=0,a=0,w=0,real=0,out={skill,slip,wipes:0,jumps:[],vmax:0,vmin:999,stageAt:[]},st=0;
  for(let i=0;i<60*420&&G.mode==='play';i++){const S=G.S;g.step(1/60);real+=1/60;if(!isFinite(S.pos.x+S.pos.y+S.z+S.vs))return 'NaN '+S.time+S.mode;

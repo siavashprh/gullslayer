@@ -4,13 +4,13 @@ import { G, V, clamp, damp, rnd } from './state.js';
 import { W, heightAt } from './wave.js';
 import { cam, view, boss } from './world.js';
 import { surfaceY, speed } from './physics.js';
+import { opt } from './settings.js';
 const c = { x: 0, y: 12, vx: 0, vy: 0, back: 16, seenV: 46, up: 0, look: 0, fov: 62, dip: 0, dipV: 0, lx: 0 }, L = V();
-const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 export function camReset() { const S = G.S; Object.assign(c, { x: S.pos.x + 2, y: S.pos.y + 6, vx: 0, vy: 0, back: 16, seenV: 46, up: 0, look: 0, dip: 0, dipV: 0, lx: S.pos.x }); }
 export const camShift = dx => { c.x += dx; c.lx += dx; };
 function spring(k, goal, w, z, dt) { const v = 'v' + k; c[v] += ((goal - c[k]) * w * w - 2 * z * w * c[v]) * dt; c[k] += c[v] * dt; }
 export function camStep(real, dt) {
-  const S = G.S, air = S.mode === 'air', h = air ? Math.max(0, S.y - heightAt(S.z)) : 0, v = speed(S);
+  const calm = !opt.motion, S = G.S, air = S.mode === 'air', h = air ? Math.max(0, S.y - heightAt(S.z)) : 0, v = speed(S);
   c.seenV = damp(c.seenV, v, 1.6, dt); const rush = clamp((v - c.seenV) * .16, -3.5, 5);
   const back = (air ? 15 + Math.min(10, h * .08) + (S.target === boss || S.B?.st === 'stun' ? 6 : 0) + (S.transfer ? 4 : 0) : 14 + v * .03) + rush; c.back = damp(c.back, back, S.lunge ? 2 : 4.5, dt);
   const nk = air ? 0 : 3.6, tx = S.pos.x + S.normal.x * nk + (air ? 2 : 0) - (air ? 0 : S.steer * 1.6), ty = S.pos.y + (air ? 5 : 3.2) + S.normal.y * nk * .6, n = Math.max(1, Math.ceil(dt / .009));

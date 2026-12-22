@@ -1,6 +1,6 @@
 import sys, json, http.server, threading, functools, os
 from playwright.sync_api import sync_playwright
-os.chdir('/home/claude/surf')
+os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*a): pass
 srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(H,directory='site')); port=srv.server_port

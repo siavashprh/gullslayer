@@ -6,15 +6,19 @@ import { hero, parts, strokes, birds, boss } from './world.js';
 import { points, pop, hurt, heal } from './rules.js';
 import { bossCut, bossOpen } from './boss.js';
 import { fx } from './audio.js';
+import { opt, DEFLECT } from './settings.js';
 
 const NAMES = { side: ['Wheel cut', 'Reed cutter', 'Storm turn'], up: ['Rising cut', 'Heron climbs'], down: ['Falling cut', 'Waterfall'] };
 const live = b => b.alive && b.st !== 'fall';
+
+// how long a deflect stays live; more forgiving until the player has landed three
+export const deflectWindow = S => (T.window + (S.stats.deflects < 3 ? .06 : 0)) * DEFLECT[opt.deflect];
 
 // ---------- the sword ----------
 export function swordStep(real, dt) {
   const { S, I } = G; S.cool -= real; S.parryT -= dt; S.parryAge += dt; S.parryCool -= dt;
   if (G.parryQ > 0 && S.parryCool <= 0 && S.mode !== 'wipe' && S.stum <= 0) { // tapping again and again shrinks the window
-    G.parryQ = 0; S.parryT = S.parryAge < .5 ? T.windowMash : T.window + (S.stats.deflects < 3 ? .06 : 0); S.parryAge = 0; S.parryCool = .13; hero.play('parry'); fx.guard();
+    G.parryQ = 0; S.parryT = S.parryAge < .5 ? T.windowMash : deflectWindow(S); S.parryAge = 0; S.parryCool = .13; hero.play('parry'); fx.guard();
   }
   G.parryQ -= real;
   if (G.slashQ > 0 && S.cool <= 0 && !S.lunge && S.mode !== 'wipe' && S.stum <= 0 && S.final !== 'up') {

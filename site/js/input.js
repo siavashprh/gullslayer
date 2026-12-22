@@ -6,7 +6,7 @@ const slash = () => G.slashQ = BUF, parry = () => G.parryQ = .1, $ = id => docum
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; const c = e.code; if (G.mode === 'play' && /^(Arrow|Space)/.test(c)) e.preventDefault(); if (e.repeat) return; keys[c] = 1;
   if (c === 'KeyJ' || c === 'KeyX') slash(); if (c === 'KeyK' || c === 'KeyC' || c === 'ShiftLeft') parry();
-  if ((c === 'Escape' || c === 'KeyP') && (G.mode === 'play' || G.mode === 'paused')) on.pause(); if (c === 'KeyM') on.mute(); if (c === 'KeyR' && G.mode === 'over') on.again();
+  if ((c === 'Escape' || c === 'KeyP') && G.mode === 'play') on.pause(); if (c === 'KeyM') on.mute(); if (c === 'KeyR' && G.mode === 'over') on.again();
 });
 addEventListener('keyup', e => { keys[e.code] = 0; });
 export const clear = () => { for (const k in keys) keys[k] = 0; G.slashQ = G.parryQ = 0; };

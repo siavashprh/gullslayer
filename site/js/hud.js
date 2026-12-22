@@ -5,7 +5,7 @@ import { heightAt } from './wave.js';
 import { cam, view, boss, hero } from './world.js';
 import { speed } from './physics.js';
 import { rank, canTransfer } from './rules.js';
-import { threats } from './combat.js';
+import { threats, deflectWindow } from './combat.js';
 import { bossThreat } from './boss.js';
 const $ = id => document.getElementById(id), shown = {}, v = V(), num = n => Math.round(n).toLocaleString('en');
 const set = (id, t) => { if (shown[id] !== t) { shown[id] = t; $(id).textContent = t; } };
@@ -33,7 +33,7 @@ export function hud() {
   // reticle
   const t = S.target, e = $('ret'); if (t && pin(e, t.p, t === boss ? 1.9 : clamp(26 / t.p.distanceTo(S.pos), .8, 1.6))) { const stun = t === boss ? B.st === 'stun' : t.st === 'stun', a = stun ? '' : t === boss ? ARROW[B.guard] : t.type === 'armor' && t.hp > 1 ? '↓' : ''; set('arrow', a); e.className = 'on' + (stun ? ' fin' : ''); } else e.className = '';
   // incoming: a ring that closes exactly when the hit lands
-  const list = [...threats(), bossThreat()].filter(Boolean); [...$('rings').children].forEach((el, i) => { const h = list[i]; if (h && h.left < 1.3 && pin(el, h.p, h.big ? 1.7 : 1)) { el.style.opacity = 1; el.firstElementChild.style.transform = `scale(${1 + Math.max(0, h.left) * 2.6})`; el.className = h.left < T.window ? 'now' : ''; } else el.style.opacity = 0; });
+  const list = [...threats(), bossThreat()].filter(Boolean); [...$('rings').children].forEach((el, i) => { const h = list[i]; if (h && h.left < 1.3 && pin(el, h.p, h.big ? 1.7 : 1)) { el.style.opacity = 1; el.firstElementChild.style.transform = `scale(${1 + Math.max(0, h.left) * 2.6})`; el.className = h.left < deflectWindow(S) ? 'now' : ''; } else el.style.opacity = 0; });
   // teaching
   const D = S.seen, key = tc ? { p: 'Deflect', s: 'Slash', j: 'Jump', l: 'the stick left', u: 'the stick up' } : { p: 'K or right click', s: 'J or click', j: 'Space', l: '← or A', u: '↑ or W' }; let h = '';
   if (list.length && (S.stats.deflects < 2)) h = key.p + ' when the ring closes'; else if (S.target?.st === 'stun' && !D.counter) h = 'It is open. ' + key.s;
@@ -47,10 +47,11 @@ let save = { best: 0, done: [], sash: 0 }; try { save = { ...save, ...JSON.parse
 const keep = () => { try { localStorage.setItem('gullslayer.v2', JSON.stringify(save)); } catch { } };
 const open = () => GOALS.map((g, i) => i).filter(i => !save.done.includes(i)).slice(0, 3);
 export function menu() {
-  $('best').textContent = save.best ? 'Best ' + num(save.best) : ''; $('goals').innerHTML = open().map(i => `<li>${GOALS[i][0]}</li>`).join('') || '<li>Every goal done. The sea is yours.</li>'; $('gcount').textContent = save.done.length + ' of ' + GOALS.length + ' goals done';
+  $('best').textContent = save.best ? 'Best ' + num(save.best) : ''; $('goals').innerHTML = open().map(i => `<li>${GOALS[i][0]}</li>`).join('') + save.done.slice().reverse().map(i => `<li class="ok">${GOALS[i][0]}</li>`).join(''); $('gcount').textContent = save.done.length === GOALS.length ? 'Every goal done. The sea is yours.' : save.done.length + ' of ' + GOALS.length + ' done. Three are open at a time.';
+  const nx = SASHES.find(s => s[2] > save.done.length); $('snext').textContent = nx ? nx[0] + ' unlocks at ' + nx[2] + ' goals.' : '';
   $('sashes').innerHTML = SASHES.map(([name, col, need], i) => { const ok = save.done.length >= need; return `<button data-i="${i}" ${ok ? '' : 'disabled'} aria-pressed="${save.sash === i}" aria-label="${name} sash${ok ? '' : ', unlocks at ' + need + ' goals'}" title="${name}${ok ? '' : ': ' + need + ' goals'}" style="--c:${col}"></button>`; }).join(''); hero.sashC.set(SASHES[save.sash][1]);
 }
-$('sashes').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) { save.sash = +b.dataset.i; keep(); menu(); } };
+$('sashes').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) { save.sash = +b.dataset.i; keep(); menu(); $('sashes').children[save.sash].focus(); } };
 export function results(how) {
   const S = G.S, s = S.stats; s.hp = S.hp; const was = open(), fresh = was.filter(i => GOALS[i][1](s)); save.done.push(...fresh); const rec = S.score > save.best; if (rec) save.best = S.score; keep(); menu();
   $('ovh').textContent = { won: 'Gone to the stars', drown: 'Lost to the sea', escape: 'The albatross got away' }[how]; $('ovs').textContent = num(S.score); $('ovb').textContent = rec ? 'New best' : 'Best ' + num(save.best);

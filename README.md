@@ -3,7 +3,7 @@
 A 3D arcade surfing game drawn like a Hokusai woodblock print. Launch off the wave, chain sword cuts through gulls,
 deflect their dives, jump from wave to wave, and duel the albatross. Three.js, no build step, no asset files.
 
-Run it: `npx serve site` (or any static server), then open the page.
+Run it: `npm start` (any static server pointed at `site` works too).
 
 | File | What it holds |
 |---|---|
@@ -15,7 +15,8 @@ Run it: `npx serve site` (or any static server), then open the page.
 | `site/js/rules.js` | Score, breath, stages, gates and boats |
 | `site/js/actors.js` | Models, poses and the animation library |
 | `site/js/camera.js`, `hud.js`, `input.js`, `audio.js` | As named |
+| `site/js/menu.js`, `settings.js` | Main menu, pause and settings, by mouse, keys, touch or gamepad |
 | `site/js/bot.js` | Plays the title screen and the tests |
 
-Tests (Python, Playwright, `npm i` first): `tests/play.py` plays full runs as a masher and as a skilled player.
+Tests (Python, Playwright, `npm i` first) run with `npm test`. `tests/play.py` plays full runs as a masher and as a skilled player.
 The masher should drown and the skilled one should win.

@@ -2,7 +2,7 @@
 import { T, STAGES } from './config.js';
 import { G, V, clamp, damp, rnd, freshState } from './state.js';
 import { W, U, surf, phiOfX } from './wave.js';
-import { hero, parts, strokes, wake, birds, boss, gates, boats, post, view, resize, render, resetWaves, syncWaves, palette, cam } from './world.js';
+import { hero, parts, strokes, wake, birds, boss, gates, boats, post, view, resize, render, resetWaves, syncWaves, palette, cam, setDetail, frameFor } from './world.js';
 import { readInput, clear, on } from './input.js';
 import { ride, fly, speed } from './physics.js';
 import { swordStep, moveBirds, threats } from './combat.js';
@@ -10,10 +10,12 @@ import { bossStep, bandUniform, startBoss, bossThreat } from './boss.js';
 import { stageStep, moveProps, nextStage, bank } from './rules.js';
 import { camStep, camReset } from './camera.js';
 import { hud, menu, results, ui } from './hud.js';
+import { openMenu, closeMenu, onAction, menuPad, padIdle } from './menu.js';
+import { opt } from './settings.js';
 import { makeBot } from './bot.js';
 import * as snd from './audio.js';
 
-const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion:reduce)').matches, _s = V();
+const $ = id => document.getElementById(id), _s = V();
 
 function reset() {
   G.S = freshState(); resetWaves(); palette(STAGES[0], 1); U.uStars.value = 0; const S = G.S; surf(S.phi, 0, S.pos); camReset(); wake.h.length = 0; hero.a = null;
@@ -43,29 +45,33 @@ export function step(real) {
   if (S.final === 'up') U.uStars.value = Math.min(1, U.uStars.value + dt * .4);
   if (S.stage === 1 || S.stage === 3 && !S.final) { S.boltT -= dt; if (S.boltT < 0) { S.boltT = rnd(4, 9); U.uBolt.value = 1; U.uSeed.value = Math.random(); } } U.uBolt.value = Math.max(0, U.uBolt.value - real * 2.6);
   camStep(real, dt);
-  const fast = clamp((speed(S) - 45) / 45, 0, 1), p = post.uniforms; p.uSpeed.value = calm ? 0 : damp(p.uSpeed.value, S.lunge ? 1 : S.mode === 'wave' ? fast * .9 : S.vy < -30 ? .6 : 0, 6, real);
+  const fast = clamp((speed(S) - 45) / 45, 0, 1), p = post.uniforms, calm = !opt.motion; p.uSpeed.value = calm ? 0 : damp(p.uSpeed.value, S.lunge ? 1 : S.mode === 'wave' ? fast * .9 : S.vy < -30 ? .6 : 0, 6, real);
   S.flash = Math.max(0, S.flash - real * 2.2); p.uFlash.value = calm ? 0 : S.flash; snd.ambience(fast, S.mode === 'air', S.inTube); if (G.mode === 'play') snd.music(STAGES[S.stage].mus);
 
   if (G.mode === 'play') { if (S.final === 'up' && S.vy < 6) finish('won'); else if (S.over === 'escape' && S.mode === 'wave') finish('escape'); else if (S.over === 'drown' && S.wipeT > 1.6) finish('drown'); }
 }
 
 // ---------- menus ----------
-function begin() { snd.start(); G.bot = null; G.mode = 'play'; reset(); for (const id of ['title', 'over', 'pause']) $(id).hidden = true; $('hud').hidden = false; clear(); document.activeElement?.blur?.(); window.focus(); ui.shout(STAGES[0].name, ''); }
+const title = makeBot(1, .1), leaveFocus = () => { document.activeElement?.blur?.(); window.focus(); clear(); padIdle(); };
+function begin() { snd.start(); G.bot = null; G.mode = 'play'; reset(); closeMenu(); snd.pause(false); $('over').hidden = true; $('hud').hidden = false; $('hud').style.visibility = ''; leaveFocus(); last = performance.now(); ui.shout(STAGES[0].name, ''); }
+function pause() { if (G.mode !== 'play') return; G.mode = 'paused'; snd.pause(true); $('hud').style.visibility = 'hidden'; $('plead').textContent = 'The wave will wait. ' + G.S.score.toLocaleString('en') + ' points so far.'; openMenu('pause'); }
+function resume() { G.mode = 'play'; $('hud').style.visibility = ''; closeMenu(); snd.pause(false); leaveFocus(); last = performance.now(); }
+function toMenu() { snd.pause(false); snd.silence(); G.mode = 'title'; G.bot = title; reset(); last = performance.now(); $('hud').hidden = $('over').hidden = true; menu(); openMenu('title'); }
 function finish(how) { bank(false); G.mode = 'over'; results(how); if (how !== 'won') snd.fx.end(); snd.silence(); $('hud').hidden = true; $('over').hidden = false; $('again').focus(); if (how !== 'won') { G.bot = title; reset(); } }
-function togglePause() { const p = G.mode === 'play'; G.mode = p ? 'paused' : 'play'; $('pause').hidden = !p; snd.pause(p); if (p) $('resume').focus(); else { last = performance.now(); document.activeElement?.blur?.(); } }
-let muted = false; const toggleMute = () => { muted = !muted; snd.mute(muted); $('mute').textContent = muted ? 'Sound off' : 'Sound on'; $('mute').setAttribute('aria-pressed', muted); };
-on.pause = togglePause; on.mute = toggleMute; on.again = begin;
-$('go').onclick = $('again').onclick = begin; $('resume').onclick = togglePause; $('restart').onclick = () => { snd.pause(false); begin(); }; $('mute').onclick = e => { toggleMute(); e.currentTarget.blur(); }; $('pbtn').onclick = togglePause;
+let muted = false; on.pause = pause; on.again = begin; on.mute = () => { muted = !muted; snd.mute(muted); ui.pop(muted ? 'Sound off' : 'Sound on'); };
+onAction({ play: begin, resume, quit: toMenu, changed(k) { if (k === 'picture') setDetail(); if (k === 'volume' || k === 'music') { muted = false; snd.levels(); } if (G.mode === 'paused') render(); } });
+$('again').onclick = begin; $('tomenu').onclick = toMenu; $('pbtn').onclick = pause;
+addEventListener('resize', () => { if (G.mode === 'paused') render(); });
 
 // ---------- frame loop ----------
-const title = makeBot(1, .1); let last = performance.now(), slow = 0;
+let last = performance.now(), slow = 0;
 function loop(now) {
-  requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; if (G.mode === 'paused' || document.hidden) return;
+  requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; if (G.mode !== 'play') menuPad(); if (G.mode === 'paused' || document.hidden) return;
   const dt = clamp(raw, .001, .05), n = Math.ceil(dt / .0125), mode = G.mode; for (let i = 0; i < n && G.mode === mode; i++) step(dt / n);
-  if (G.mode !== 'play' && (G.S.stage > 1 || G.S.over) && !G.S.final) reset(); render(); hud();
+  if (G.mode !== 'play' && (G.S.stage > 1 || G.S.over) && !G.S.final) reset(); frameFor(G.mode === 'title'); render(); hud();
   // draw fewer pixels on slow machines
-  if (raw > .021 && raw < .2) slow++; else slow = Math.max(0, slow - .5); if (slow > 70 && view.dpr > .65) { view.dpr = Math.max(.65, view.dpr * .8); slow = 0; resize(); }
+  if (opt.picture !== 'auto') return; if (raw > .021 && raw < .2) slow++; else slow = Math.max(0, slow - .5); if (slow > 70 && view.dpr > .65) { view.dpr = Math.max(.65, view.dpr * .8); slow = 0; resize(); }
 }
-reset(); G.bot = title; $('load').hidden = true;
+reset(); G.bot = title; $('load').hidden = true; openMenu('title');
 window.game = { G, T, W, step, render, hud, begin, reset, makeBot, threats, bossThreat, startBoss, nextStage, birds, boss, cam, hero };
 if (!window.__TEST) requestAnimationFrame(loop);

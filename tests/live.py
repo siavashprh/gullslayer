@@ -1,4 +1,4 @@
-import sys; sys.path.insert(0,'/home/claude/surf/tests')
+import sys; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from test import *
 with sync_playwright() as p:
     b,pg=open_page(p,390,780,has_touch=True,is_mobile=True); pg.evaluate("()=>{const g=game;while(g.G.S.time<3)g.step(1/60);g.render()}"); pg.screenshot(path='s_m1.jpg',type='jpeg')

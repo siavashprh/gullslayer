@@ -1,4 +1,4 @@
-import sys; sys.path.insert(0,'/home/claude/surf/tests')
+import sys; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from test import *
 import cv2,numpy as np
 def sheet(names,out,cols=2,w=800):

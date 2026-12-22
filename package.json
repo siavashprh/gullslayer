@@ -1,16 +1,16 @@
 {
-  "name": "surf",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "name": "gullslayer",
+  "version": "2.1.0",
+  "description": "Browser surfing game with a sword, drawn like a woodblock print",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "npx serve site",
+    "test": "python3 tests/play.py && python3 tests/menu.py"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "dependencies": {
-    "esbuild": "^0.28.2",
+  "private": true,
+  "devDependencies": {
     "three": "^0.180.0"
   }
 }

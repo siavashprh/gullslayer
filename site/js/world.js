@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { STAGES, SPACE } from './config.js';
 import { W, U, makeWaveData, slotUniforms, makeWave, makeClaws, makeSea, makeSky, makePost } from './wave.js';
+import { opt } from './settings.js';
 import { Surfer, Bird, Strokes, Particles, Wake, makeTorii, makeBoat } from './actors.js';
 
 const PAL = { uDeep: 'deep', uMid: 'mid', uPale: 'pale', uFoam: 'foam', uHaze: 'haze', uSkyTop: 'top', uCloud: 'cloud', uFuji: 'fuji', uSun: 'sun' };
@@ -14,7 +15,11 @@ catch (e) { document.getElementById('nogl').hidden = false; document.getElementB
 R.outputColorSpace = THREE.LinearSRGBColorSpace; R.autoClear = false;
 
 export const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .5, 3000), post = makePost();
-export const view = { w: 1, h: 1, dpr: Math.min(devicePixelRatio || 1, 1.5) };
+const detail = () => { const d = devicePixelRatio || 1; return opt.picture === 'sharp' ? Math.min(d, 2) : opt.picture === 'fast' ? Math.min(d, 1) * .7 : Math.min(d, 1.5); };
+export const view = { w: 1, h: 1, dpr: detail() };
+export const setDetail = () => { view.dpr = detail(); resize(); };
+// slide the picture out from under the menu strip
+export function frameFor(menu) { const s = menu && view.w > 800 ? 200 : 0; if (s === view.shift) return; view.shift = s; if (s) cam.setViewOffset(view.w, view.h, -s, 0, view.w, view.h); else cam.clearViewOffset(); }
 scene.add(makeSky(), makeSea());
 const slots = {};
 for (const k of ['cur', 'left', 'right']) { const u = slotUniforms(); u.uOcean.value = k === 'cur' ? 7 : 2.1; const m = makeWave(u, k === 'cur' ? 300 : 150), c = makeClaws(u); scene.add(m, c); slots[k] = { u, m, c }; }
@@ -46,7 +51,7 @@ export function resize() {
   view.w = innerWidth; view.h = innerHeight; const w = Math.max(2, Math.round(view.w * view.dpr)), h = Math.max(2, Math.round(view.h * view.dpr));
   R.setPixelRatio(view.dpr); R.setSize(view.w, view.h, false); rt?.depthTexture?.dispose(); rt?.dispose();
   rt = new THREE.WebGLRenderTarget(w, h, { samples: window.__TEST ? 0 : 4, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) });
-  const p = post.uniforms; p.tC.value = rt.texture; p.tD.value = rt.depthTexture; p.uPx.value.set(1 / w, 1 / h); p.uK.value = Math.max(1, h / 900); cam.aspect = view.w / view.h; cam.updateProjectionMatrix();
+  const p = post.uniforms; p.tC.value = rt.texture; p.tD.value = rt.depthTexture; p.uPx.value.set(1 / w, 1 / h); p.uK.value = Math.max(1, h / 900); cam.aspect = view.w / view.h; view.shift = null; cam.updateProjectionMatrix();
 }
 export function render() { R.setRenderTarget(rt); R.clear(); R.render(scene, cam); R.setRenderTarget(null); R.render(post.scene, post.cam); }
 addEventListener('resize', resize); resize();

@@ -8,6 +8,7 @@ import { hero, parts, wake, strokes, birds, boss, gates, boats, lanterns, fish, 
 import { orient } from './physics.js';
 import { startBoss } from './boss.js';
 import { ui } from './hud.js';
+import { pulse, beat } from './rhythm.js';
 import { fx } from './audio.js';
 import { camShift } from './camera.js';
 
@@ -104,7 +105,7 @@ function runStep(dt) {
     const n = lanterns.take(S.pos, S.mode === 'wave' ? 4.6 : 0); if (n) { r.got += n; S.stats.lanterns += n; S.pend += 15 * n * S.perk.gate; S.bankT = 0; fx.lantern(r.got); parts.burst(S.pos.clone().add(V(0, 2, 0)), 3, 9, .7, .4, 4, V(0, 5, -S.fz * .9)); }
     if (S.mode === 'air' && !S.small && S.z > r.end + 20 || S.mode === 'wipe') endRun(); else if (S.z < r.end - 30) endRun();
   }
-  lanterns.update(S.time);
+  lanterns.update(S.time, pulse());
 }
 function gate(o, ds) {
   const S = G.S, r = S.run; if (!r) return; if (ds > 9) { r.streak = 0; return; }
@@ -135,8 +136,8 @@ export function moveProps(dt) {
   const S = G.S; runStep(dt);
   for (const o of [...gates, ...boats]) if (o.on) {
     const boat = boats.includes(o); if (boat) o.z -= 9 * dt; surf(o.phi, o.z, o.g.position); frame(o.phi, o.z, _t, _n); o.g.quaternion.copy(orient(V(0, 0, -1), _n));
-    if (boat) { o.g.rotateX(Math.sin(S.time * 1.6 + o.phi * 9) * .12); o.g.rotateZ(Math.sin(S.time * 1.1 + o.phi * 5) * .09); o.g.scale.setScalar(1.25); o.g.userData.row(S.time * 3.4 + o.phi * 9); }
-    else { o.glow = Math.max(0, (o.glow || 0) - dt * 2.2); o.g.scale.setScalar(1.45 * (1 + .12 * Math.sin(o.glow * Math.PI))); o.g.rotateZ(Math.sin(S.time * 1.3 + o.z) * .025); }
+    if (boat) { o.g.rotateX(Math.sin(S.time * 1.6 + o.phi * 9) * .12); o.g.rotateZ(Math.sin(S.time * 1.1 + o.phi * 5) * .09); o.g.scale.setScalar(1.25); o.g.userData.row(beat.pos * Math.PI + o.phi); }
+    else { o.glow = Math.max(0, (o.glow || 0) - dt * 2.2); o.g.scale.setScalar(1.45 * (1 + .05 * pulse() + .12 * Math.sin(o.glow * Math.PI))); o.g.rotateZ(Math.sin(S.time * 1.3 + o.z) * .025); }
     const ds = Math.abs(o.phi - S.phi) * arcLen(S.phi, S.z), dz = S.z - o.z;
     if (S.mode === 'wave' && !o.hit) {
       if (boat) { if (Math.abs(dz) < 7 && ds < 2.9) { o.hit = true; wipe('boat'); } else if (dz < -7 && dz > -14) { o.hit = true; if (ds < 7) { points(200, 'Close shave', 'shave'); fx.slash(); } } }

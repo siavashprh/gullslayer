@@ -22,6 +22,9 @@ export function beatStep(real) {
 }
 // once a frame, before it is simulated: line the clock up with the music. Small errors are eased out, big ones (a stutter) are jumped.
 export function beatLock(raw, ahead) { const a = beatNow(); if (a == null) return; const d = a - (beat.pos + ahead / beat.spb); beat.pos += Math.abs(d) > .09 ? d : d * Math.min(1, raw * 9); }
+// 1 on the beat, falling away after it: everything in the sea nods to this
+export const pulse = (div = 1) => { const f = beat.pos * div; return Math.exp(-5 * (f - Math.floor(f))); };
+export const nextNote = () => { const n = G.S.ph?.notes[0]; return n ? { side: n.boss ? 1 : Math.sign(n.at.x), dir: n.dir, red: n.red, left: left(n) } : null; };
 export const untilBeat = min => (Math.ceil(beat.pos + min / beat.spb) - beat.pos) * beat.spb; // seconds to the first beat at least min away
 
 // ---------- the phrase ----------
@@ -78,6 +81,7 @@ function answer(n, dir, q, word, note) {
   burst(strikeAt(n), q, n.red); ui.judge(word + (note ? ', ' + note : ''), ['bad', 'good', 'perfect'][q]); const worth = [.4, 1, 1.8][q] * (1 + Math.min(S.flow, 20) * .05); S.mult = Math.min(12, S.mult + [0, .3, .6][q]); rumble(q === 2 ? 70 : 35, .3 + .3 * q);
   // height: enough to reach the next beat, plus a little less lift each time
   const gap = p.notes[0] ? left(p.notes[0]) : .55, spent = Math.min(7, T.arm + S.perk.arm - Math.ceil(S.arm)); S.arm = Math.max(0, S.arm - [1.7, 1.1, .85][q]); const vy = T.airG * gap / 2 + LIFT[Math.max(0, spent)] + [-6, -1, 1][q]; S.vy = Math.max(vy, Math.min(S.vy, 30 - spent * 4));
+  S.kick = (n.boss ? 1 : Math.sign(n.at.x)) * [.4, .8, 1.3][q]; if (q && S.flow % 10 === 0) { S.key = 1; fx.roll(); pop('Flow ' + S.flow, 1); }
   S.stop = [.015, .03, .055][q]; S.ts = Math.min(S.ts, [1, .9, .78][q]); S.shake = Math.max(S.shake, [.1, .22, .38][q]); S.punch = .16; if (q === 2) { S.flash = Math.max(S.flash, .1); fx.perfect(S.flow); }
   if (n.red) {
     S.stats.deflects++; S.seen.parry = 1; fx.parry(n.boss); hero.play('deflect'); parts.burst(at, 20, 28, .8, .4, 4, V(0, 3, -S.fz)); points(200 * worth, '', ''); if (n.boss) bossDeflect(q); else { kill(b, 'up', true); if (q === 2 && ++S.focus >= S.perk.heal) { S.focus = 0; heal(); } }

@@ -58,6 +58,8 @@ const CUTS = {
   up: [arc([1, .1, .15], -2, 2.2, { lean: -.2 }), arc([1, -.25, 0], -1.8, 2.6, { root: [1, 0, 0], dur: .54, two: .5 })],
   down: [arc([1, .15, -.1], 2.5, -1.5, { two: 1 }), arc([1, 0, .1], 2.4, -2.2, { root: [-1, 0, 0], dur: .54, two: 1 })]
 };
+const _a1 = V(), _a2 = V(), _a3 = V();
+const COIL = { side: { hr: V(.62, 1.5, .5), hl: V(.45, 1.55, .1), sw: V(.75, .18, .75) }, up: { hr: V(.5, .85, .55), hl: V(.45, 1.0, .1), sw: V(.1, -.55, .8) }, down: { hr: V(.3, 2.3, .3), hl: V(.22, 2.2, .05), sw: V(.05, .6, .85) } };
 const KEYS = { // simple held moves: [pose offsets for right hand, left hand, blade direction, duration]
   parry: { hr: V(.32, 1.62, -.5), hl: V(.3, 1.78, -.72), sw: V(-.85, .55, -.35), dur: .3 },
   deflect: { hr: V(.55, 1.95, -.35), hl: V(.3, 1.6, -.6), sw: V(-.55, .9, -.5), dur: .36, kick: .5 },
@@ -160,6 +162,9 @@ export class Surfer {
     const sq = Math.max(-.42, Math.min(.16, st.comp - st.load * .11)); hip.y = Math.max(.4, hip.y + sq); chest.y += sq * 1.15; head.y += sq * 1.2; hr.y += sq * .6; hl.y += sq * .5; chest.x -= sq * .25; head.x -= sq * .3;
     chest.x += L * .28; head.x += L * .4; hip.x += L * .1; hl.x += L * .35; hl.y -= Math.abs(L) * .35; hr.x += L * .15; hr.y += Math.abs(L) * .15;
     hl.y += Math.sin(c * 3.1) * .05; hr.y += Math.sin(c * 2.7 + 1) * .04; head.x += Math.sin(c * 1.3) * .02;
+    // coil for the next cut: the wind-up tells you what is coming and when
+    const nx = st.next; this.rdy = (this.rdy || 0) + (((nx && !this.a) ? Math.max(0, 1 - nx.left / .5) : 0) - (this.rdy || 0)) * (1 - Math.exp(-dt * 20));
+    if (this.rdy > .01 && nx) { const w = this.rdy * this.rdy * (3 - 2 * this.rdy), s = nx.side, R = nx.red ? KEYS.parry : nx.dir === 'up' ? COIL.up : nx.dir === 'down' ? COIL.down : COIL.side; const m = nx.red || nx.dir ? 1 : -s; _a1.copy(R.hr); _a2.copy(R.hl); _a3.copy(R.sw); if (!nx.red && !nx.dir) { _a1.x = .15 + _a1.x * m; _a3.x *= m; _a2.x = .15 + _a2.x * m; } hr.lerp(_a1, w); hl.lerp(_a2, w); sw.lerp(_a3, w).normalize(); chest.x += -s * .16 * w; chest.y -= .1 * w; hip.y -= .13 * w; head.x += s * .1 * w; }
     const root = [0, 0, 0]; let kick = 0;
     if (this.a && (this.wait -= dt) <= 0) {
       const a = this.a; this.t = Math.min(1, this.t + dt / a.dur); const t = this.t, w = Math.min(1, t / .12) * (t > .78 ? (1 - t) / .22 : 1);
@@ -179,7 +184,7 @@ export class Surfer {
     // the swordless hand never reaches further than the arm
     setBone(this.torso, hip, chest); setBone(this.skirt, hip.clone().add(V(0, -.34, .04 + (st.mode === 'air' ? .1 : 0))), hip.clone().add(V(0, .12, 0)));
     setBone(this.belt, hip.clone().add(V(0, .06, 0)), hip.clone().add(V(0, .18, 0)));
-    setBone(this.nape, chest.clone().lerp(head, -.12), head); this.head.position.copy(head); this.head.rotation.set(-.12 - kick * .4, -L * .5, L * .3);
+    setBone(this.nape, chest.clone().lerp(head, -.12), head); this.head.position.copy(head); this.gaze = (this.gaze || 0) + (((nx ? -nx.side * .7 : -L * .5)) - (this.gaze || 0)) * (1 - Math.exp(-dt * 9)); this.head.rotation.set(-.12 - kick * .4, this.gaze, L * .3);
     const bend = V(.9, .3, -.2);
     ik(this.legF[0], this.legF[1], hip.clone().add(V(0, 0, -.13)), V(0, .2, -.55), .52, .55, bend);
     ik(this.legB[0], this.legB[1], hip.clone().add(V(0, 0, .13)), V(0, .2, .72), .52, .55, bend);
@@ -349,7 +354,7 @@ export class Lanterns {
   clear() { this.l = []; this.update(0); }
   at(q) { surf(q.phi, q.z, q.p); frame(q.phi, q.z, _lt, _ln); q.p.addScaledVector(_ln, 2.1); }
   take(p, r) { let n = 0; if (r) for (const q of this.l) if (!q.t && Math.abs(q.z - p.z) < 3.5 && q.p.distanceTo(p) < r + 1.5) { q.t = 1; n++; } return n; }
-  update(time) { const o = this.o; for (let i = 0; i < this.n; i++) { const q = this.l[i]; if (!q || q.t) o.scale.setScalar(0); else { this.at(q); o.position.copy(q.p); o.position.y += Math.sin(time * 3 + i) * .15; o.scale.setScalar(1.15 + .1 * Math.sin(time * 5 + i * 2)); o.rotation.z = Math.sin(time * 2 + i) * .15; } o.updateMatrix(); this.m.setMatrixAt(i, o.matrix); } this.m.instanceMatrix.needsUpdate = true; }
+  update(time, beat = 0) { const o = this.o; for (let i = 0; i < this.n; i++) { const q = this.l[i]; if (!q || q.t) o.scale.setScalar(0); else { this.at(q); o.position.copy(q.p); o.position.y += Math.sin(time * 3 + i) * .15; o.scale.setScalar(1.1 + .3 * beat); o.rotation.z = Math.sin(time * 2 + i) * .15; } o.updateMatrix(); this.m.setMatrixAt(i, o.matrix); } this.m.instanceMatrix.needsUpdate = true; }
 }
 
 // ---------- a school of flying fish ----------

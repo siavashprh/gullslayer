@@ -23,7 +23,7 @@ export function bossDeflect(q) { const B = G.S.B; B.flinch = 1; B.post += T.boss
 export function bossCut(dir, q, blocked) {
   const S = G.S, B = S.B; if (!B || B.st === 'dead') return; const p = boss.p;
   if (B.st === 'stun') { // finishing cut
-    impact(p, dir, 22); S.stop = .16; S.ts = .16; S.shake = 1.3; S.flash = .5; B.life--; S.stats.bossLives = Math.max(S.stats.bossLives, 3 - B.life); fx.boom(); fx.screech(); S.vy = 26; points(3000 + 1500 * q, 'Finishing cut', 'finish');
+    impact(p, dir, 22); S.key = 1.6; S.stop = .16; S.ts = .16; S.shake = 1.3; S.flash = .5; B.life--; S.stats.bossLives = Math.max(S.stats.bossLives, 3 - B.life); fx.boom(); fx.screech(); S.vy = 26; points(3000 + 1500 * q, 'Finishing cut', 'finish');
     parts.burst(p, 70, 38, 3, 1.8, 1, V(0, 6, -S.fz * .9), 3); parts.burst(p, 20, 30, 5, .7, 3, V(0, 0, -S.fz)); if (B.life <= 0) return die();
     if (B.life === 2) boss.helm.visible = false; heal(); B.max = B.hp = T.bossGuard[B.life]; B.post = 0; to('recoil'); shout(B.life === 2 ? 'Two lives left' : 'One life left', B.life === 2 ? 'It strikes twice now' : 'It strikes three times now'); return;
   }

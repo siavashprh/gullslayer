@@ -85,6 +85,7 @@ function pluck(t, f, v, d = .9) { const o = ac.createOscillator(), o2 = ac.creat
 export const fx = new Proxy({
   slash() { hiss(ac.currentTime, 'bandpass', 5200, 900, .5, .16, 1.4); },
   tick() { hiss(ac.currentTime, 'bandpass', 1900, 1500, .13, .035, 6); },
+  roll() { const t = ac.currentTime; for (let i = 0; i < 5; i++) drum(t + i * .055, 95 + i * 14, .35 + i * .09, .16); drum(t + .3, 55, .9, .5); },
   dull() { const t = ac.currentTime; drum(t, 95, .4, .1); hiss(t, 'lowpass', 700, 250, .25, .08); },
   perfect(n) { const t = ac.currentTime; pluck(t, note(10 + Math.min(n, 12) % 13), .2, .9); hiss(t, 'highpass', 6500, 9000, .14, .12); },
   hit(n, q = 1) { n = Math.min(n, 9); const t = ac.currentTime; hiss(t, 'highpass', 2500, 5000, .4, .1); drum(t, 120, .5, .16); pluck(t, note(5 + n), .32); if (n > 2) pluck(t + .03, note(8 + n), .15); },

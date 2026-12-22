@@ -351,13 +351,13 @@ export function makeSky() {
 export function makePost() {
   const uniforms = {
     tC: { value: null }, tD: { value: null }, uPx: { value: new THREE.Vector2() }, uT: U.uT, uInk: U.uInk, uFoam: U.uFoam,
-    uRain: { value: 0 }, uSpeed: { value: 0 }, uFlash: { value: 0 }, uNF: { value: new THREE.Vector2(.5, 3000) }, uK: { value: 1 }
+    uRain: { value: 0 }, uSpeed: { value: 0 }, uFlash: { value: 0 }, uKey: { value: 0 }, uNF: { value: new THREE.Vector2(.5, 3000) }, uK: { value: 1 }
   };
   const mat = new THREE.ShaderMaterial({
     uniforms, depthTest: false, depthWrite: false,
     vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader: noiseGLSL + /* glsl */`
-    uniform sampler2D tC,tD;uniform vec2 uPx,uNF;uniform vec3 uInk,uFoam;uniform float uT,uRain,uSpeed,uFlash,uK;varying vec2 v;
+    uniform sampler2D tC,tD;uniform vec2 uPx,uNF;uniform vec3 uInk,uFoam;uniform float uT,uRain,uSpeed,uFlash,uK,uKey;varying vec2 v;
     float iz(vec2 p){float d=texture2D(tD,p).x;return mix(1./uNF.x,1./uNF.y,d);}
     void main(){
       vec2 o=uPx*uK;
@@ -379,6 +379,8 @@ export function makePost() {
       vec2 m=v-vec2(.5,.52);m.x*=uPx.y/uPx.x;float ra=length(m),an=atan(m.y,m.x);
       if(uSpeed>0.){float s=vn(vec2(an*38.,floor(uT*18.)*3.7));
         c=mix(c,uFoam,step(.80,s)*smoothstep(.42,.85,ra)*uSpeed*.7);}
+      // the key-block proof: for an instant only the ink block has been printed
+      if(uKey>0.){float lu=dot(c,vec3(.35,.5,.15));float ha=step(.5,fract((q.x+q.y)*.16));vec3 kb=mix(uInk,uFoam,smoothstep(.40,.43,lu));kb=mix(kb,mix(uInk,uFoam,ha),smoothstep(.28,.31,lu)*(1.-smoothstep(.40,.43,lu)));c=mix(c,kb,uKey);}
       // wood grain + paper fibre
       float gr=vn(vec2(q.x*.018+vn(q*.006)*3.,q.y*.33));
       float fi=h21(floor(q*.75))*.5+vn(q*.35)*.5;

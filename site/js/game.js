@@ -6,7 +6,7 @@ import { hero, parts, strokes, wake, birds, boss, fish, whale, scene, post, view
 import { readInput, clear, on, rumble } from './input.js';
 import { ride, fly, speed } from './physics.js';
 import { swordStep, moveBirds, threats, spawn } from './combat.js';
-import { beatStep, beatLock, phraseStep, beat, noteRings } from './rhythm.js';
+import { beatStep, beatLock, phraseStep, beat, noteRings, nextNote } from './rhythm.js';
 import { bossStep, bandUniform, startBoss, bossThreat } from './boss.js';
 import { stageStep, moveProps, nextStage, bank, clearProps, runTarget } from './rules.js';
 import { camStep, camReset, camDress } from './camera.js';
@@ -33,12 +33,14 @@ export function step(real) {
   const S = G.S; readInput(); let dt;
   if (S.stop > 0) { S.stop -= real; dt = real * .04; } else { S.ts = Math.min(1, S.ts + real * 1.6); dt = real * S.ts; }
   S.dt = dt; S.time += dt; W.t = S.time; S.safe = Math.max(0, S.safe - dt); S.stum = Math.max(0, S.stum - dt);
+  // the surfer dips on every beat, deeper on the first of four
+  if (S.mode === 'wave' && Math.floor(beat.pos) !== S.lastBeat) { S.lastBeat = Math.floor(beat.pos); S.compV -= S.lastBeat % 4 ? 1.1 : 1.9; }
   // body spring: every landing, pump and g-load passes through the knees
   S.compV += (-S.comp * 190 - S.compV * 15) * dt; S.comp = clamp(S.comp + S.compV * dt, -.8, .4);
   stageStep(dt); if (S.mode === 'wave') ride(dt); else if (S.mode === 'air') fly(dt); else tumble(dt);
   beatStep(real); S.punch -= real; phraseStep(); swordStep(real, dt); moveBirds(dt); moveProps(dt); bossStep(dt); debrisStep(dt); if (S.mode === 'air') S.pos.set(S.x, S.y, S.z);
 
-  hero.g.position.copy(S.pos); hero.update(dt, { mode: S.mode, crouch: G.I.jump, steer: S.mode === 'wave' ? S.steer : 0, comp: S.comp, load: S.mode === 'wave' ? S.load : 0, tuck: S.tuck, vy: S.vy, tube: S.inTube, stum: S.stum > 0, tumble: S.mode === 'wipe' ? S.wipeT : 0 });
+  hero.g.position.copy(S.pos); hero.update(dt, { mode: S.mode, crouch: G.I.jump, steer: S.mode === 'wave' ? S.steer : 0, comp: S.comp, load: S.mode === 'wave' ? S.load : 0, tuck: S.tuck, vy: S.vy, tube: S.inTube, stum: S.stum > 0, tumble: S.mode === 'wipe' ? S.wipeT : 0, next: nextNote() });
   hero.after(dt, S.pos); hero.g.visible = !(S.safe > 0 && S.time > 2 && S.mode !== 'wipe' && Math.floor(S.time * 14) % 2);
   if (Math.abs(S.wakeZ - S.z) > 1.1) { S.wakeZ = S.z; const p = S.pos.clone().addScaledVector(S.normal, .3).add(V(0, 0, 2)), w = 1.5 + Math.min(1.6, Math.abs(S.slip) * .07); wake.push(p.clone().addScaledVector(S.tan, w), p.clone().addScaledVector(S.tan, -w), S.mode === 'wave'); }
   parts.update(dt); strokes.update(real, cam);
@@ -48,7 +50,7 @@ export function step(real) {
   if (S.stage === 1 || S.stage === 3 && !S.final) { S.boltT -= dt; if (S.boltT < 0) { S.boltT = rnd(4, 9); U.uBolt.value = 1; U.uSeed.value = Math.random(); } } U.uBolt.value = Math.max(0, U.uBolt.value - real * 2.6);
   if (dressing()) camDress(real); else camStep(real, dt);
   const fast = clamp((speed(S) - 45) / 45, 0, 1), p = post.uniforms, calm = !opt.flash; p.uSpeed.value = calm ? 0 : damp(p.uSpeed.value, S.mode === 'wave' ? fast * .9 : S.vy < -30 ? .6 : 0, 6, real);
-  S.flash = Math.max(0, S.flash - real * 2.2); p.uFlash.value = calm ? 0 : S.flash; snd.ambience({ speed: fast + .15, up: clamp(S.phi, 0, 1), load: S.load, slip: Math.abs(S.slip), steer: S.steer, air: S.mode === 'air', height: Math.max(0, S.pos.y - heightAt(S.z)), fall: S.vy, tube: S.inTube, quiet: G.mode !== 'play' }); if (G.mode === 'play') snd.music(STAGES[S.stage].mus);
+  S.flash = Math.max(0, S.flash - real * 2.2); p.uFlash.value = calm || S.key > .15 ? 0 : S.flash; S.key = Math.max(0, S.key - real * 9); p.uKey.value = calm || S.key < .15 ? 0 : 1; snd.ambience({ speed: fast + .15, up: clamp(S.phi, 0, 1), load: S.load, slip: Math.abs(S.slip), steer: S.steer, air: S.mode === 'air', height: Math.max(0, S.pos.y - heightAt(S.z)), fall: S.vy, tube: S.inTube, quiet: G.mode !== 'play' }); if (G.mode === 'play') snd.music(STAGES[S.stage].mus);
 
   if (G.mode === 'play') { if (S.final === 'up' && S.vy < 6) finish('won'); else if (S.over === 'escape' && S.mode === 'wave') finish('escape'); else if (S.over === 'drown' && S.wipeT > 1.6) finish('drown'); }
 }

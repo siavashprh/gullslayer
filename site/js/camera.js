@@ -28,6 +28,7 @@ export function camStep(real, dt) {
   if (!air) cam.position.y = Math.max(cam.position.y, surfaceY(clamp(cam.position.x, W.cur.ox - W.cur.a * .95, W.cur.ox + 99), cam.position.z) + 1.6); else cam.position.y = Math.max(cam.position.y, 3);
   c.look = damp(c.look, air ? clamp(S.vy * .06, -4, 2.5) : 1.2, 3, dt); c.lx = damp(c.lx, S.pos.x * .88 + c.x * .12 + (air ? 0 : S.steer * 1.5), 12, dt);
   L.set(c.lx, S.pos.y + 1.8 + c.look - (air && S.final !== 'up' ? Math.min(7, h * .06) : S.final === 'up' ? -6 : 0), S.z - 14);
-  c.up = damp(c.up, air ? clamp(-S.vx * .004, -.2, .2) : S.normal.x * .24 + S.steer * .07, 5, dt); cam.up.set(c.up, 1, 0).normalize(); cam.lookAt(L);
+  c.rollV = (c.rollV || 0) + S.kick * (calm ? 0 : 1.7); S.kick = 0; c.rollV += (-(c.roll || 0) * 120 - c.rollV * 13) * real; c.roll = (c.roll || 0) + c.rollV * real;
+  c.up = damp(c.up, air ? clamp(-S.vx * .004, -.2, .2) : S.normal.x * .24 + S.steer * .07, 5, dt); cam.up.set(c.up + c.roll, 1, 0).normalize(); cam.lookAt(L);
   const f = (opt.fov + (view.w < view.h ? 16 : 0)) + clamp((v - 42) / 50, 0, 1) * 15 + (S.punch > 0 ? -4 : 0); c.fov = damp(c.fov, f, 5, real); if (Math.abs(cam.fov - c.fov) > .05) { cam.fov = c.fov; cam.updateProjectionMatrix(); }
 }

@@ -35,6 +35,7 @@ button:hover{background:#fff8e4}button:focus-visible{outline:3px solid var(--red
 #mhead{font-size:clamp(44px,8vh,66px);margin-bottom:6px}
 #menu .lead{margin-bottom:clamp(14px,4vh,34px)}[data-ctx=pause] .t,[data-ctx=title] .p{display:none!important}
 #menu nav{display:grid;gap:4px;margin-inline:-16px}
+#fps{position:fixed;right:16px;bottom:14px;z-index:9;background:var(--paper);border:2px solid var(--ink);padding:0 10px;font-size:14px}
 #menu nav button,#back{border:0;background:none;text-align:left;font:400 clamp(24px,4vh,31px)/1.2 "Yuji Boku","Shippori Mincho",Georgia,serif;padding:8px 16px;min-height:48px;border-radius:0}
 #menu nav button:hover,#back:hover{background:#e6d6b0}
 #menu nav button:focus,#back:focus{outline:0;background:var(--red);color:#fff6e2;clip-path:polygon(0 6%,97% 0,100% 88%,3% 100%)}
@@ -44,16 +45,21 @@ button:hover{background:#fff8e4}button:focus-visible{outline:3px solid var(--red
 .keys{display:grid;grid-template-columns:auto 1fr;gap:7px 16px;font-size:16px;line-height:1.35}.keys dt{font-weight:800;color:var(--red)}.keys dd{margin:0}
 .tips{padding:0;list-style:none;display:grid;gap:10px;font-size:16px;line-height:1.4}
 #foot{margin-top:auto;padding-top:20px;font-size:16px}
-#sashes{display:flex;gap:2px;margin-left:-7px}#sashes button{width:44px;min-height:44px;padding:0;border:0;background:none;position:relative}#sashes button::before{content:"";position:absolute;inset:8px;border-radius:50%;background:var(--c);border:2px solid var(--ink)}#sashes [aria-pressed=true]::after{content:"";position:absolute;inset:3px;border:2px solid var(--ink);border-radius:50%}#sashes :disabled{opacity:.28;cursor:default}
+.ic{width:44px;padding:0!important;display:inline-grid;place-items:center}.ic svg{width:24px;height:24px;fill:currentColor}.ic .off{display:none}.ic[aria-pressed=true] .off{display:block}.ic[aria-pressed=true] .on{display:none}.ic[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+#foot{display:flex;align-items:center;justify-content:space-between}.mutes{display:flex;gap:8px;margin-left:auto}
+.step{display:grid;grid-template-columns:62px 44px 1fr 44px;align-items:center;width:100%;border:0;border-bottom:2px solid #14213a33;background:none;padding:0;min-height:54px;text-align:center}.step span{text-align:left;font-size:16px}.step b{font:400 21px/1.1 "Yuji Boku","Shippori Mincho",Georgia,serif}.step i{font:400 34px/44px Georgia,serif;height:44px}.step i:hover{background:var(--ink);color:var(--paper)}.step small{grid-column:3;font-size:14px;line-height:1.1;margin-top:-6px;color:var(--red)}.step small:empty{display:none}.step.locked b{opacity:.55}.step:focus-visible{outline-offset:-2px}
+.binds{display:grid;gap:5px}.binds button{display:flex;justify-content:space-between;align-items:center;padding:4px 14px}.binds .wait{background:var(--red);color:#fff6e2}
+.sl{display:grid;grid-template-columns:1fr 44px;gap:0 14px;align-items:center}.sl .lb{grid-column:1}.sl .ic{grid-column:2;grid-row:1/3}
 .set{display:grid;gap:18px}.set fieldset{border:0;padding:0}.set legend,.set .lb{font-weight:800;padding:0;display:flex;justify-content:space-between;width:100%}
 .set input[type=range]{width:100%;height:36px;accent-color:var(--red);margin:0;touch-action:none}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);border:2px solid var(--ink);margin-top:5px}.seg label{position:relative;text-align:center;cursor:pointer}.seg input{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%;cursor:pointer}
 .seg span{display:block;padding:9px 4px;border-left:2px solid var(--ink)}.seg label:first-child span{border-left:0}.seg :checked+span{background:var(--ink);color:var(--paper)}.seg :focus-visible+span,.set :focus-visible{outline:3px solid var(--red);outline-offset:2px}
 .sw{display:flex;justify-content:space-between;align-items:center;min-height:44px;font-weight:800;cursor:pointer}.sw input{width:26px;height:26px;accent-color:var(--red)}
 .set small{display:block;font-size:15px;line-height:1.35;margin-top:4px}
-@media(max-width:640px){#menu{width:100%;border:0;box-shadow:none}#menu[data-ctx=title]:not(:has([data-page=home][hidden])){inset:auto 0 0;border-top:3px solid var(--ink);box-shadow:0 -5px 0 var(--paper),0 -7px 0 var(--ink);padding-top:22px;max-height:78%}}
+@media(max-width:640px){#menu{width:100%;border:0;box-shadow:none}#menu[data-ctx=title]:not(.sub){inset:auto 0 0;border-top:3px solid var(--ink);box-shadow:0 -5px 0 var(--paper),0 -7px 0 var(--ink);padding-top:22px;max-height:80%}#menu.sub:has([data-page=wardrobe]:not([hidden])){inset:auto 0 0;border-top:3px solid var(--ink);max-height:62%;padding-top:16px}}
 @media(max-height:560px){#menu{padding-block:14px}#mhead{font-size:36px}#menu .lead{margin-bottom:8px;font-size:15px}#menu nav button{min-height:44px;padding-block:4px;font-size:22px}}
 </style>
+<div id="fps" hidden></div>
 <section id="menu" data-ctx="title" aria-label="Menu">
   <div data-page="home">
     <h1 id="mhead">Gullslayer</h1>
@@ -64,7 +70,8 @@ button:hover{background:#fff8e4}button:focus-visible{outline:3px solid var(--red
       <button class="p" data-act="resume" id="resume">Keep riding</button>
       <button class="p" data-act="play" id="restart">Start over</button>
       <button data-go="how">How to play</button>
-      <button data-go="goals">Goals and sashes</button>
+      <button class="t" data-go="wardrobe">Wardrobe</button>
+      <button data-go="goals">Goals</button>
       <button data-go="settings">Settings</button>
       <button class="p" data-act="quit" id="quit">Main menu</button>
     </nav>
@@ -74,23 +81,42 @@ button:hover{background:#fff8e4}button:focus-visible{outline:3px solid var(--red
     <dl class="keys kk"><dt>← →</dt><dd>Carve, or spin in the air</dd><dt>↑ ↓</dt><dd>Flip, and change your cut</dd><dt>Space</dt><dd>Hold on the climb, release at the lip. In the air, tuck to spin faster</dd><dt>J or click</dt><dd>Slash the circled gull</dd><dt>K or right click</dt><dd>Deflect, as the ring closes</dd><dt>Esc</dt><dd>Pause</dd></dl>
     <dl class="keys tk"><dt>Stick</dt><dd>Carve, or spin and flip in the air</dd><dt>Jump</dt><dd>Hold on the climb, release at the lip</dd><dt>Slash</dt><dd>Cut the circled gull</dd><dt>Deflect</dt><dd>Tap as the ring closes</dd></dl>
     <h3>Worth knowing</h3>
-    <ul class="tips"><li>Vary your cuts. Repeating one tires your arms twice as fast.</li><li>Deflect a gull and it hangs open. Three counter cuts give back a breath.</li><li>Helmets split with ↓ and slash.</li><li>When the next wave rises on your left, hold ↑ as you leave the lip to fly over to it.</li><li>Let go of every key before you land.</li></ul>
+    <ul class="tips"><li>Vary your cuts. Repeating one tires your arms twice as fast.</li><li>Deflect a gull and it hangs open. Three counter cuts give back a breath.</li><li>Helmets split with ↓ and slash.</li><li>A wave rising on your left brings a power you keep all run, and a danger while you ride it. Hold ↑ as you leave the lip to take it, or let it pass and wait for another.</li><li>Every jump to a new wave raises your swell, which multiplies every landing.</li><li>Lanterns mark a line through the gates. Ride it to the last gate for a bigger launch.</li><li>Let go of every key before you land.</li></ul>
   </div>
   <div data-page="goals" hidden>
     <h2>Goals</h2>
     <p id="gcount" style="margin-bottom:8px"></p><ul id="goals" class="gl"></ul>
-    <h3>Your sash</h3><div id="sashes" role="group" aria-label="Sash colour"></div><p id="snext" style="font-size:15px"></p>
   </div>
-  <div data-page="settings" class="set" hidden>
-    <h2 style="margin:0">Settings</h2>
-    <div><label class="lb" for="vol">Volume <span id="volv"></span></label><input type="range" id="vol" min="0" max="100" step="5" data-opt="volume"></div>
-    <div><label class="lb" for="mus">Music <span id="musv"></span></label><input type="range" id="mus" min="0" max="100" step="5" data-opt="music"></div>
-    <fieldset><legend>Deflect timing</legend><div class="seg"><label><input type="radio" name="df" value="easy" data-opt="deflect"><span>Relaxed</span></label><label><input type="radio" name="df" value="normal" data-opt="deflect"><span>Normal</span></label><label><input type="radio" name="df" value="hard" data-opt="deflect"><span>Strict</span></label></div></fieldset>
-    <fieldset><legend>Picture</legend><div class="seg"><label><input type="radio" name="pq" value="auto" data-opt="picture"><span>Auto</span></label><label><input type="radio" name="pq" value="sharp" data-opt="picture"><span>Sharp</span></label><label><input type="radio" name="pq" value="fast" data-opt="picture"><span>Fast</span></label></div><small>Auto lowers the detail if the game stutters.</small></fieldset>
-    <label class="sw">Camera shake and flashes <input type="checkbox" data-opt="motion"></label>
+  <div data-page="wardrobe" hidden>
+    <h2>Wardrobe</h2>
+    <button class="step" data-k="coat"><span>Coat</span><i data-d="-1">‹</i><b></b><i data-d="1">›</i><small></small></button><button class="step" data-k="hat"><span>Hat</span><i data-d="-1">‹</i><b></b><i data-d="1">›</i><small></small></button><button class="step" data-k="board"><span>Board</span><i data-d="-1">‹</i><b></b><i data-d="1">›</i><small></small></button><button class="step" data-k="blade"><span>Blade</span><i data-d="-1">‹</i><b></b><i data-d="1">›</i><small></small></button><button class="step" data-k="sash"><span>Sash</span><i data-d="-1">‹</i><b></b><i data-d="1">›</i><small></small></button><button class="step" data-k="flock"><span>Birds</span><i data-d="-1">‹</i><b></b><i data-d="1">›</i><small></small></button>
+    <p style="font-size:15px;margin-top:10px">Try anything on. Locked pieces open as you finish goals.</p>
+  </div>
+  <div data-page="settings" hidden>
+    <h2>Settings</h2>
+    <nav><button data-go="sound">Sound</button><button data-go="game">Game</button><button data-go="picture">Picture</button><button data-go="controls">Controls</button><button id="defaults">Reset everything</button></nav>
+  </div>
+  <div data-page="sound" class="set" hidden><h2>Sound</h2><div class="sl"><label class="lb" for="r-volume">Everything <span id="r-volumev"></span></label><input type="range" id="r-volume" min="0" max="100" step="5" data-opt="volume"><button class="ic" data-mute="volume" data-what="everything"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3z"/><g class="on"><path d="M16 8.5a5 5 0 0 1 0 7M18.6 6a9 9 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2"/></g><path class="off" d="M16 9l6 6m0-6l-6 6" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></button></div><div class="sl"><label class="lb" for="r-music">Music <span id="r-musicv"></span></label><input type="range" id="r-music" min="0" max="100" step="5" data-opt="music"><button class="ic" data-mute="music" data-what="music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3z"/><g class="on"><path d="M16 8.5a5 5 0 0 1 0 7M18.6 6a9 9 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2"/></g><path class="off" d="M16 9l6 6m0-6l-6 6" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></button></div><div class="sl"><label class="lb" for="r-effects">Blades and drums <span id="r-effectsv"></span></label><input type="range" id="r-effects" min="0" max="100" step="5" data-opt="effects"><button class="ic" data-mute="effects" data-what="blades and drums"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3z"/><g class="on"><path d="M16 8.5a5 5 0 0 1 0 7M18.6 6a9 9 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2"/></g><path class="off" d="M16 9l6 6m0-6l-6 6" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></button></div><div class="sl"><label class="lb" for="r-sea">Sea and wind <span id="r-seav"></span></label><input type="range" id="r-sea" min="0" max="100" step="5" data-opt="sea"><button class="ic" data-mute="sea" data-what="sea and wind"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3z"/><g class="on"><path d="M16 8.5a5 5 0 0 1 0 7M18.6 6a9 9 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2"/></g><path class="off" d="M16 9l6 6m0-6l-6 6" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></button></div></div>
+  <div data-page="game" class="set" hidden><h2>Game</h2>
+    <fieldset><legend>Difficulty</legend><div class="seg"><label><input type="radio" name="o-level" value="calm" data-opt="level"><span>Calm</span></label><label><input type="radio" name="o-level" value="normal" data-opt="level"><span>Normal</span></label><label><input type="radio" name="o-level" value="storm" data-opt="level"><span>Storm</span></label></div><small>Calm: 6 breaths, slower attacks, 75% points. Storm: 3 breaths, faster attacks, 150% points. Takes effect on the next run.</small></fieldset>
+    <fieldset><legend>Deflect timing</legend><div class="seg"><label><input type="radio" name="o-deflect" value="easy" data-opt="deflect"><span>Relaxed</span></label><label><input type="radio" name="o-deflect" value="normal" data-opt="deflect"><span>Normal</span></label><label><input type="radio" name="o-deflect" value="hard" data-opt="deflect"><span>Strict</span></label></div></fieldset>
+    <fieldset><legend>Game speed</legend><div class="seg"><label><input type="radio" name="o-speed" value="80" data-opt="speed"><span>80%</span></label><label><input type="radio" name="o-speed" value="90" data-opt="speed"><span>90%</span></label><label><input type="radio" name="o-speed" value="100" data-opt="speed"><span>100%</span></label></div></fieldset>
+    <label class="sw">Hints <input type="checkbox" data-opt="hints"></label><label class="sw">Move names <input type="checkbox" data-opt="names"></label><label class="sw">Vibration <input type="checkbox" data-opt="rumble"></label>
+  </div>
+  <div data-page="picture" class="set" hidden><h2>Picture</h2>
+    <fieldset><legend>Detail</legend><div class="seg"><label><input type="radio" name="o-picture" value="auto" data-opt="picture"><span>Auto</span></label><label><input type="radio" name="o-picture" value="sharp" data-opt="picture"><span>Sharp</span></label><label><input type="radio" name="o-picture" value="fast" data-opt="picture"><span>Fast</span></label></div><small>Auto lowers the detail if the game stutters.</small></fieldset>
+    <fieldset><legend>Camera distance</legend><div class="seg"><label><input type="radio" name="o-cam" value="close" data-opt="cam"><span>Close</span></label><label><input type="radio" name="o-cam" value="normal" data-opt="cam"><span>Normal</span></label><label><input type="radio" name="o-cam" value="far" data-opt="cam"><span>Far</span></label></div></fieldset>
+    <div><label class="lb" for="r-fov">Field of view <span id="r-fovv"></span></label><input type="range" id="r-fov" min="50" max="85" step="1" data-opt="fov"></div>
+    <label class="sw">Camera shake <input type="checkbox" data-opt="shake"></label><label class="sw">Flashes and speed lines <input type="checkbox" data-opt="flash"></label><label class="sw">Show frame rate <input type="checkbox" data-opt="fps"></label>
+    <button id="full">Full screen</button>
+  </div>
+  <div data-page="controls" hidden><h2>Controls</h2>
+    <div class="binds"><button data-bind="left"><span>Carve left</span><b></b></button><button data-bind="right"><span>Carve right</span><b></b></button><button data-bind="up"><span>Up</span><b></b></button><button data-bind="down"><span>Down</span><b></b></button><button data-bind="jump"><span>Jump</span><b></b></button><button data-bind="slash"><span>Slash</span><b></b></button><button data-bind="parry"><span>Deflect</span><b></b></button><button data-bind="pause"><span>Pause</span><b></b></button><button data-bind="mute"><span>Mute</span><b></b></button></div>
+    <p style="font-size:15px;margin:10px 0 6px">Arrow keys, Esc and both mouse buttons always work too.</p>
+    <div class="set"><label class="sw">Swap front flip and backflip <input type="checkbox" data-opt="invert"></label></div>
   </div>
   <button id="back" hidden>Back</button>
-  <p id="foot" class="t"><span id="best"></span></p>
+  <div id="foot"><span id="best" class="t"></span><span class="mutes"><button class="ic" data-mute="volume" data-what="all sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3z"/><g class="on"><path d="M16 8.5a5 5 0 0 1 0 7M18.6 6a9 9 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2"/></g><path class="off" d="M16 9l6 6m0-6l-6 6" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></button><button class="ic" data-mute="music" data-what="music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l11-2v13.5a3.2 3.2 0 1 1-2-3V6.6L11 8v9.5a3.2 3.2 0 1 1-2-3z"/><path class="off" d="M3 3l18 18" fill="none" stroke="currentColor" stroke-width="2.6"/></svg></button></span></div>
 </section>
 
 <style>
@@ -113,6 +139,9 @@ button:hover{background:#fff8e4}button:focus-visible{outline:3px solid var(--red
 #ouch{position:absolute;inset:0;opacity:0;box-shadow:inset 0 0 0 14px var(--red),inset 0 0 130px 30px var(--red)}#ouch.go{animation:ou .6s ease-out}@keyframes ou{0%{opacity:.85}100%{opacity:0}}
 #rings div{position:absolute;left:0;top:0;width:0;height:0;opacity:0}#rings i{position:absolute;width:58px;height:58px;left:-29px;top:-29px;border:4px solid var(--paper);border-radius:50%;box-shadow:0 0 0 2px var(--ink),inset 0 0 0 2px var(--ink)}#rings div::after{content:"";position:absolute;width:58px;height:58px;left:-29px;top:-29px;border:6px solid var(--red);border-radius:50%}#rings .now::after{background:#fff6e2b0;border-width:9px}
 #arrow{position:absolute;left:-30px;width:60px;text-align:center;top:-84px;font-size:42px;line-height:1;color:var(--red);-webkit-text-stroke:6px var(--paper);paint-order:stroke fill}#ret.fin::before{border-color:var(--red);border-width:10px}
+#omen{position:absolute;left:16px;top:154px;width:262px;background:var(--paper);border:2px solid var(--ink);border-left:12px solid var(--k);padding:8px 12px 10px;font-size:15px;line-height:1.3;opacity:.82}#omen.ready{opacity:1}#omen b{display:block;font:400 25px/1.1 "Yuji Boku","Shippori Mincho",Georgia,serif;margin:1px 0 4px}#omen dl{display:grid;grid-template-columns:auto 1fr;gap:1px 8px}#omen dt{color:var(--red);font-weight:800}#omen dd{margin:0}#omen .t2{height:6px;background:#14213a30;margin:7px 0 5px}#obar{display:block;height:100%;background:var(--ink)}
+#boons{position:absolute;left:16px;top:124px;display:flex;gap:5px;font-size:14px;line-height:1.35}#boons>*{background:var(--paper);border:2px solid var(--ink);padding:0 8px;font-weight:800}#boons span{border-left:8px solid var(--k)}
+#run{position:absolute;left:50%;top:76px;transform:translateX(-50%);display:flex;gap:9px}#run i{width:26px;height:22px;border:solid var(--ink);border-width:6px 4px 0;opacity:.45;transform:perspective(40px) rotateX(-8deg)}#run i.on{opacity:1;border-color:var(--red)}
 #shout{position:absolute;inset:13% 0 auto;text-align:center;opacity:0;color:var(--paper)}
 #shout b{display:block;font-size:clamp(40px,7vw,76px);-webkit-text-stroke:9px var(--ink);paint-order:stroke fill}
 #shout span:not(:empty){display:inline-block;background:var(--ink);padding:4px 18px;margin-top:8px}
@@ -125,7 +154,7 @@ button:hover{background:#fff8e4}button:focus-visible{outline:3px solid var(--red
 .pad{display:none}.touch .pad{display:grid;place-items:center;position:absolute;pointer-events:auto;touch-action:none;border:2px solid var(--ink);background:#f3e8cfb8;border-radius:50%}
 #stick{left:22px;bottom:26px;width:132px;height:132px}#stick i{width:54px;height:54px;border-radius:50%;background:var(--ink)}
 #tj{right:112px;bottom:22px;width:86px;height:86px;padding:0}#ts{right:20px;bottom:84px;width:98px;height:98px;padding:0;background:#b93522d0!important;color:#fff6e2}#tp{right:124px;bottom:122px;width:86px;height:86px;padding:0;font-size:16px}
-@media(max-width:640px){#pops{left:50%;top:27%}#pops p:nth-child(odd){top:0}#pops p:nth-child(even){top:32px}#pops p:not(.big){font-size:19px}#shout{top:19%}#score{font-size:25px}#sc{min-width:0;left:10px;top:10px}#btns{right:10px;top:10px}#combo{right:10px;top:64px}#rank{font-size:21px}#boss{top:122px;width:70vw}#pops p.big{font-size:27px}}
+@media(max-width:640px){#omen{left:10px;top:178px;width:200px;font-size:14px}#omen b{font-size:20px}#boons{left:10px;top:150px;flex-wrap:wrap;max-width:75vw}#run{top:128px;left:auto;right:10px;transform:none}#pops{left:50%;top:27%}#pops p:nth-child(odd){top:0}#pops p:nth-child(even){top:32px}#pops p:not(.big){font-size:19px}#shout{top:19%}#score{font-size:25px}#sc{min-width:0;left:10px;top:10px}#btns{right:10px;top:10px}#combo{right:10px;top:64px}#rank{font-size:21px}#boss{top:122px;width:70vw}#pops p.big{font-size:27px}}
 .touch #spd{bottom:auto;top:16px}.touch #hint{bottom:210px}.touch #cb,.touch #arm{bottom:190px}
 @media(max-width:640px){.touch #spd{top:112px;left:10px;transform:none}}
 #over{left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,calc(100% - 32px));text-align:center}
@@ -136,9 +165,9 @@ button:hover{background:#fff8e4}button:focus-visible{outline:3px solid var(--red
 <div id="hud" hidden>
   <div id="sc" class="tag"><span id="score" class="b">0</span><span id="time"></span><div id="hp" role="img"></div></div>
   <div id="boss" hidden><p class="b">Albatross <span id="bosslife"></span></p><div><i id="bossbar" style="width:100%"></i></div><div class="po"><i id="bosspost" style="width:0"></i></div></div>
-  <div id="btns"><button id="pbtn">Menu</button></div>
+  <div id="btns"><button class="ic" data-mute="volume" data-what="all sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3z"/><g class="on"><path d="M16 8.5a5 5 0 0 1 0 7M18.6 6a9 9 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2"/></g><path class="off" d="M16 9l6 6m0-6l-6 6" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></button><button class="ic" data-mute="music" data-what="music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l11-2v13.5a3.2 3.2 0 1 1-2-3V6.6L11 8v9.5a3.2 3.2 0 1 1-2-3z"/><path class="off" d="M3 3l18 18" fill="none" stroke="currentColor" stroke-width="2.6"/></svg></button><button id="pbtn">Menu</button></div>
   <div id="combo"><span id="rank" class="b"></span><span id="pend"></span></div>
-  <div id="ouch"></div><div id="ret"><span id="arrow"></span></div><div id="rings"><div><i></i></div><div><i></i></div><div><i></i></div></div>
+  <div id="boons"></div><div id="omen" hidden><span>Rising on your left</span><b id="oname"></b><dl><dt>Keep</dt><dd id="okeep"></dd><dt>Danger</dt><dd id="otwist"></dd></dl><div class="t2"><i id="obar"></i></div><span id="okey"></span></div><div id="run" hidden></div><div id="ouch"></div><div id="ret"><span id="arrow"></span></div><div id="rings"><div><i></i></div><div><i></i></div><div><i></i></div></div>
   <div id="pops" class="b"><p></p><p></p><p></p><p></p><p></p></div>
   <div id="shout"><b class="b"></b><span></span></div>
   <p id="hint"></p>
@@ -146,7 +175,7 @@ button:hover{background:#fff8e4}button:focus-visible{outline:3px solid var(--red
   <div id="spd" class="tag"><span id="speed"></span><span id="high"></span></div>
   <div id="stick" class="pad"><i></i></div><button id="tj" class="pad b">Jump</button><button id="ts" class="pad b">Slash</button><button id="tp" class="pad b">Deflect</button>
 </div>
-<section id="over" class="card" hidden><h2 id="ovh"></h2><p id="ovs" class="b"></p><p id="ovb"></p><dl id="ovl"></dl><ul id="ovg" class="gl" style="text-align:left;width:max-content;max-width:100%;margin:0 auto 16px"></ul><div class="row"><button id="again" class="main b">Ride again</button><button id="tomenu">Main menu</button></div></section>
+<section id="over" class="card" hidden><h2 id="ovh"></h2><p id="ovs" class="b"></p><p id="ovb"></p><dl id="ovl"></dl><ul id="ovg" class="gl" style="text-align:left;width:max-content;max-width:100%;margin:0 auto 16px"></ul><p id="ovn" style="color:var(--red);margin-bottom:14px"></p><div class="row"><button id="again" class="main b">Ride again</button><button id="tomenu">Main menu</button></div></section>
 <script type="module" src="js/game.js"></script>
 </body>
 </html>

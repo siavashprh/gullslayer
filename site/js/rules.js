@@ -1,8 +1,9 @@
 // Score, breath, stages, and the things riding on the wave.
-import { T, STAGES, SPACE } from './config.js';
-import { G, V, clamp, rnd } from './state.js';
-import { W, surf, arcLen, frame, heightAt } from './wave.js';
-import { hero, parts, wake, strokes, birds, boss, gates, boats, crossOver, palette } from './world.js';
+import { T, STAGES, SPACE, LINES } from './config.js';
+import { opt } from './settings.js';
+import { G, V, clamp, rnd, pick } from './state.js';
+import { W, surf, arcLen, frame, heightAt, lipPhi } from './wave.js';
+import { hero, parts, wake, strokes, birds, boss, gates, boats, lanterns, fish, whale, crossOver, raiseNext, palette } from './world.js';
 import { orient } from './physics.js';
 import { startBoss } from './boss.js';
 import { ui } from './hud.js';
@@ -14,11 +15,11 @@ export const pop = (t, big) => ui.pop(t, big), shout = (a, b) => ui.shout(a, b);
 // ---------- score ----------
 export function points(n, label, key) {
   const S = G.S; if (key && key === S.last) n = Math.round(n * .35); else S.mult = Math.min(12, S.mult + .4);
-  if (key) S.last = key; S.pend += n; if (label) pop(label);
+  if (key) S.last = key; S.pend += n; if (label && (opt.names || n >= 700)) pop(label);
 }
 export function bank(clean, heavy) {
   const S = G.S; if (S.pend > 0) {
-    const got = Math.round(S.pend * S.mult * (clean ? 1.25 : 1)); S.score += got; S.stats.bank = Math.max(S.stats.bank, got);
+    const got = Math.round(S.pend * S.mult * S.swell * S.perk.points * S.pts * (clean ? 1.25 : 1)); S.score += got; S.stats.bank = Math.max(S.stats.bank, got);
     if (S.chain > 0 || got > 600) { pop((clean ? 'Clean landing  +' : heavy ? 'Heavy landing  +' : 'Banked  +') + got.toLocaleString('en'), 1); fx.bank(); }
   } S.pend = 0; S.mult = 1; S.last = '';
 }
@@ -37,49 +38,96 @@ export function wipe(why) {
   S.mode = 'wipe'; S.wipeT = 0; S.lunge = null; S.target = null; S.transfer = false; S.shake = 1; S.stum = 0; S.chain = 0; fx.wipe(); parts.burst(S.pos, 90, 24, 2, 1.3, 0, V(0, 14, -S.fz * .5)); lose(1); S.charge = S.prime = 0; if (why !== 'drown') breath();
   shout(S.over ? 'Drowned' : 'Wipeout', { land: 'Let go of the keys earlier to level out', boat: 'Mind the boats', gust: 'Get off the red stripe', close: 'The wave closed on you', drown: '' }[why]);
 }
-export function heal(n = 1) { const S = G.S; if (S.hp < T.hp) { S.hp = Math.min(T.hp, S.hp + n); pop('Second wind', 1); fx.bank(); } }
+export function heal(n = 1) { const S = G.S; if (S.hp < S.maxHp) { S.hp = Math.min(S.maxHp, S.hp + n); pop('Second wind', 1); fx.bank(); } }
 
-// ---------- stages ----------
-export const canTransfer = () => { const S = G.S; return W.left.rise > .92 && S.stage < 3 || S.stage === 3 && !!S.B && W.left.rise > .92; };
+// ---------- waves worth jumping to ----------
+export const canTransfer = () => { const S = G.S; return W.left.rise > .92 && !W.left.sink && (S.stage < 3 || !!S.B) && !S.final; };
+const BOONS = {
+  tower: p => p.launch = 1.2, iron: p => p.arm = 2, hungry: p => { p.window = 1.3; p.heal = 2; }, gold: p => p.points = 1.5,
+  tube: p => p.tube = true, powder: p => p.blast = 2, shrine: p => p.gate = 3
+};
+function takeBoon(k) { const S = G.S; if (!k?.keep || S.boons.includes(k.id)) return; S.boons.push(k.id); BOONS[k.id](S.perk); S.stats.boons = S.boons.length; fx.boon(); }
 export function nextStage(forced) { // called at the moment the surfer touches the next wave
-  const S = G.S, was = S.stage; S.stage = Math.min(3, S.stage + 1); S.stats.stage = S.stage; S.stats.transfers++; const dx = crossOver(S.stage);
+  const S = G.S, was = S.stage, k = W.left.kind; S.stage = Math.min(3, S.stage + 1); S.stats.stage = S.stage; S.stats.transfers++;
+  if (!forced) { takeBoon(k); S.swell += .5; } const dx = crossOver(S.stage, S.boons);
   S.x += dx; S.pos.x += dx; camShift(dx); for (const b of [...birds, boss]) if (b.p) { b.p.x += dx; if (b.home) b.home.x += dx; if (b.from) b.from.x += dx; }
-  for (const d of parts.d) d.p.x += dx; for (const s of strokes.l) s.m.position.x += dx; wake.h.length = 0;
-  for (const o of [...gates, ...boats]) { o.on = false; o.g.visible = false; } S.nextZ = S.z - 190; S.stageT = 0; S.energy = 1; S.band.on = 0;
-  if (!forced) { points(800, 'Wave to wave', 'transfer'); fx.gate(4); }
-  if (was !== S.stage) { S.atkT = STAGES[S.stage].first; if (S.stage === 3) startBoss(); else shout(STAGES[S.stage].name, STAGES[S.stage].sub); }
+  for (const d of parts.d) d.p.x += dx; for (const s of strokes.l) s.m.position.x += dx; wake.h.length = 0; fish.shift(dx); whale.position.x += dx;
+  clearProps(); S.runCool = 2.5; S.nextZ = S.z - 190; S.stageT = 0; S.energy = 1; S.band.on = 0;
+  if (!forced) points(800, 'Wave to wave', 'transfer');
+  if (was !== S.stage) { S.atkT = STAGES[S.stage].first; if (S.stage === 3) startBoss(); } if (S.stage !== 3 || was === 3) shout(k.name, forced ? 'Swept here. No power gained' : 'Kept: ' + k.keep.toLowerCase());
 }
 export function stageStep(dt) {
-  const S = G.S, c = STAGES[S.stage]; S.stageT += dt; const L = W.left;
-  // the next wave rises while this one is still good, then this one starts to die
-  const up = clamp((S.stageT - (S.stage === 3 ? 8 : c.len * .45)) / 7, 0, 1); L.rise = Math.max(L.rise, .3 + .7 * up * up * (3 - 2 * up));
-  if (W.right) { W.right.rise = Math.max(.25, W.right.rise - dt * .035); }
+  const S = G.S, c = STAGES[S.stage], L = W.left; S.stageT += dt; const late = S.stage < 3 ? S.stageT - c.len : -1;
+  // a new wave rises, waits a while, and rolls past if it isn't taken
+  L.age += dt; if (S.stage === 3 && !S.B) L.age = 0; const wait = S.stage === 3 ? 9 : S.stageT < 14 ? 7 : 2.5, up = clamp((L.age - wait) / 5, 0, 1);
+  if (!L.sink) L.rise = .3 + .7 * up * up * (3 - 2 * up); S.omen = up > 0 && !L.sink && !S.final; S.omenLeft = clamp((wait + 21 - L.age) / 16, 0, 1);
+  if (S.omenLeft <= 0 && late < 0 && !S.transfer && G.mode === 'play') L.sink = true;
+  if (L.sink) { L.rise -= dt * .28; if (L.rise < .3) raiseNext(S.stage + 1, S.boons); }
+  if (W.right) W.right.rise = Math.max(.25, W.right.rise - dt * .035);
   if (S.stage < 3 && G.mode === 'play') {
-    const late = S.stageT - c.len; S.energy = late > 0 ? Math.max(.62, 1 - late * .02) : 1;
+    S.energy = late > 0 ? Math.max(.62, 1 - late * .02) : 1;
     if (late > 0 && !S.warned) { S.warned = 1; shout('This wave is dying', 'Hold up at the lip to jump to the next one'); fx.warn(); }
-    if (late > 24 && S.mode === 'wave') { S.safe = 0; S.warned = 0; wipe('close'); if (!S.over) { nextStage(true); } }
+    if (late > 24 && S.mode === 'wave') { S.safe = 0; S.warned = 0; wipe('close'); if (!S.over) nextStage(true); }
   } if (S.stageT < 1) S.warned = 0;
   palette(S.final === 'up' && S.airT > .8 ? SPACE : c, 1 - Math.exp(-(S.final === 'up' ? .8 : .9) * dt));
 }
 
-// ---------- gates and boats ----------
+// ---------- shrine runs: a line of gates the board can really follow, lit by lanterns ----------
+const GAP = 62, STEP = 10;
+// smooth curve through the gate heights; u counts gates
+function lineAt(l, u) { const i = clamp(Math.floor(u), 0, l.length - 2), t = clamp(u - i, 0, 1), p = k => l[clamp(k, 0, l.length - 1)], a = p(i - 1), b = p(i), c = p(i + 1), d = p(i + 2); return b + .5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))); }
+export const runTarget = (ahead = 0) => { const r = G.S.run; return r ? lineAt(r.line, (r.z0 - (G.S.z - ahead)) / GAP) : null; };
+function startRun() {
+  const S = G.S; let l = pick(LINES); for (let i = 0; i < 6 && Math.abs(l[0] - S.phi) > .35; i++) l = pick(LINES);
+  const z0 = S.z - 95; S.run = { line: l, z0, got: 0, passed: 0, streak: 0, end: z0 - (l.length - 1) * GAP }; gates.forEach((g, i) => { g.on = i < l.length; g.hit = false; g.phi = l[i]; g.z = z0 - i * GAP; g.g.visible = g.on; g.glow = 0; });
+  lanterns.lay(Array.from({ length: Math.floor((l.length - 1) * GAP / STEP) }, (_, i) => ({ z: z0 - (i + .5) * STEP, phi: lineAt(l, (i + .5) * STEP / GAP) })).filter((_, i) => i % 5 !== 4));
+  for (const b of boats) if (b.on && b.z < S.z && b.z > S.run.end - 60) { b.on = false; b.g.visible = false; } S.nextZ = Math.min(S.nextZ, S.run.end - 90);
+}
+function endRun() { const S = G.S; S.run = null; for (const g of gates) if (g.z > S.z) { g.on = false; g.g.visible = false; } S.runCool = W.cur.kind.shrine ? 2.5 : rnd(6, 10); }
+export function clearProps() { const S = G.S; S.run = null; lanterns.clear(); for (const o of [...gates, ...boats]) { o.on = false; o.g.visible = false; } }
+function runStep(dt) {
+  const S = G.S, r = S.run;
+  if (!r) { if (S.mode === 'wave' && S.stum <= 0 && !S.final && !(S.B && (S.band.on || S.B.st === 'strike')) && (S.runCool -= dt) <= 0 && S.phi < .9) startRun(); }
+  else {
+    if (S.mode === 'wave') { // a light current runs along the line, so holding it feels like a groove. Steering away breaks it.
+      const want = runTarget(), d = want - S.phi, m = Math.abs(d) * arcLen(S.phi, S.z); if (S.z < r.z0 + 45 && m < 18 && !(G.I.x && Math.sign(-G.I.x) !== Math.sign(d) && m > 9)) { S.phi += clamp(d * 3.6, -.75, .75) * dt; S.th += clamp(Math.atan2((runTarget(8) - want) * arcLen(S.phi, S.z), 8) - S.th, -1, 1) * 2.6 * dt; }
+    }
+    const n = lanterns.take(S.pos, S.mode === 'wave' ? 4.6 : 0); if (n) { r.got += n; S.stats.lanterns += n; S.pend += 15 * n * S.perk.gate; S.bankT = 0; fx.lantern(r.got); parts.burst(S.pos.clone().add(V(0, 2, 0)), 3, 9, .7, .4, 4, V(0, 5, -S.fz * .9)); }
+    if (S.mode === 'air' && !S.small && S.z > r.end + 20 || S.mode === 'wipe') endRun(); else if (S.z < r.end - 30) endRun();
+  }
+  lanterns.update(S.time);
+}
+function gate(o, ds) {
+  const S = G.S, r = S.run; if (!r) return; if (ds > 9) { r.streak = 0; return; }
+  r.passed++; r.streak++; S.stats.gates++; o.glow = 1; S.bankT = 0; const last = r.passed && o.z === r.end, v = Math.hypot(S.vs, S.fz), k = Math.min(T.maxV, v + 4.5) / v; S.vs *= k; S.fz *= k; points((90 + r.streak * 60) * S.perk.gate, r.streak > 1 ? 'Gate ' + r.streak : 'Gate', ''); fx.gate(r.streak); hero.play('salute'); S.compV += 3;
+  parts.burst(S.pos.clone().add(V(0, 4, 0)), 10, 16, .9, .5, 4, V(0, 4, -S.fz));
+  if (last && r.passed >= r.line.length - 1) { const all = r.passed === r.line.length; S.stats.shrines++; points((all ? 1500 : 700) * S.perk.gate, all ? 'Shrine run, perfect' : 'Shrine run', ''); S.prime = 1; S.primeT = 1.6; S.vs = Math.max(S.vs, 34); S.shrineAir = all ? 16 : 9; fx.bank(); if (all && S.hp < S.maxHp) heal(); }
+}
+
+// ---------- gates, boats, and life in the water ----------
 const place = (o, phi, z) => { o.on = true; o.phi = phi; o.z = z; o.hit = false; o.g.visible = true; }, _t = V(), _n = V();
 export function moveProps(dt) {
-  const S = G.S;
-  if (S.z < S.nextZ + 520 && !S.final) {
-    if (S.nextZ > S.z - 120) S.nextZ = S.z - 200; const free = gates.filter(g => !g.on);
-    if (Math.random() < .58 && free.length >= 3) { const p = rnd(0, .25); for (let i = 0; i < 3; i++) place(free[i], p + i * .36, S.nextZ - i * 42); S.nextZ -= 150; }
-    else { const b = boats.find(b => !b.on); if (b && !S.B) place(b, rnd(.1, .95), S.nextZ); S.nextZ -= S.stage ? 85 : 120; }
+  const S = G.S, k = W.cur.kind; runStep(dt);
+  if (S.z < S.nextZ + 480 && !S.final) {
+    if (S.nextZ > S.z - 160) S.nextZ = S.z - 220; const b = boats.find(b => !b.on); if (b && !S.B && !(S.run && S.nextZ > S.run.end - 80)) place(b, rnd(.1, .95), S.nextZ); S.nextZ -= (S.stage ? 130 : 180) / (k.boats || 1) * rnd(.8, 1.4);
   }
   for (const o of [...gates, ...boats]) if (o.on) {
     const boat = boats.includes(o); if (boat) o.z -= 9 * dt; surf(o.phi, o.z, o.g.position); frame(o.phi, o.z, _t, _n); o.g.quaternion.copy(orient(V(0, 0, -1), _n));
-    if (boat) { o.g.rotateX(Math.sin(S.time * 1.6 + o.phi * 9) * .12); o.g.scale.setScalar(1.25); }
+    if (boat) { o.g.rotateX(Math.sin(S.time * 1.6 + o.phi * 9) * .12); o.g.rotateZ(Math.sin(S.time * 1.1 + o.phi * 5) * .09); o.g.scale.setScalar(1.25); o.g.userData.row(S.time * 3.4 + o.phi * 9); }
+    else { o.glow = Math.max(0, (o.glow || 0) - dt * 2.2); o.g.scale.setScalar(1.45 * (1 + .12 * Math.sin(o.glow * Math.PI))); o.g.rotateZ(Math.sin(S.time * 1.3 + o.z) * .025); }
     const ds = Math.abs(o.phi - S.phi) * arcLen(S.phi, S.z), dz = S.z - o.z;
     if (S.mode === 'wave' && !o.hit) {
       if (boat) { if (Math.abs(dz) < 7 && ds < 2.9) { o.hit = true; wipe('boat'); } else if (dz < -7 && dz > -14) { o.hit = true; if (ds < 7) { points(200, 'Close shave', 'shave'); fx.slash(); } } }
-      else if (dz < 0 && dz > -9) { o.hit = true; if (ds < 5.6) { S.gateN = S.time - S.gateT < 4 ? S.gateN + 1 : 0; S.gateT = S.time; S.stats.gates++; const v = Math.hypot(S.vs, S.fz), k = Math.min(T.maxV, v + 8) / v; S.vs *= k; S.fz *= k; points(80 + S.gateN * 60, S.gateN >= 2 ? 'Gate run' : ''); fx.gate(Math.min(S.gateN, 4)); } }
+      else if (dz < 0 && dz > -12) { o.hit = true; gate(o, ds); }
     }
     if (dz < -60) { o.on = false; o.g.visible = false; }
   }
+  // fish leap off the face ahead; now and then something much larger does
+  if ((S.fishT -= dt) < 0) { S.fishT = rnd(5, 10); fish.leap(S.z - rnd(55, 90), rnd(.35, .8), S.fz); fx.dive(); } fish.update(dt, (p) => { parts.burst(p, 5, 8, .8, .5, 0, V(0, 6, -20)); });
+  if ((S.whaleT -= dt) < 0 && !S.final && !S.B) { S.whaleT = rnd(26, 40); whale.userData.t = 0; whale.userData.z = S.z - 230; whale.visible = true; }
+  if (whale.visible) { const u = whale.userData, was = u.t; u.t += dt; const T0 = 4.6, q = u.t / T0; u.z -= S.fz * .8 * dt; whale.position.set(W.cur.ox + W.cur.a * 2.5 + q * 14, -24 + 62 * Math.sin(Math.min(1, q) * Math.PI), u.z); whale.rotation.set(.95 - q * 2.1, .5, q * 1.1); u.tail.rotation.x = Math.sin(u.t * 3) * .35;
+    if (was < .75 && u.t >= .75 || was < 3.7 && u.t >= 3.7) { fx.whale(); const p = whale.position.clone(); p.y = 1; parts.burst(p, 70, 30, 6, 1.7, 0, V(0, 24, -S.fz * .8)); } if (q > 1) whale.visible = false; }
+  // the lip sheds water all the time
+  if ((S.lipSpray -= dt) < 0) { S.lipSpray = .035; const z = S.z - rnd(14, 190), p = lipPhi(z), w = W.cur, b = heightAt(z); _t.set(w.ox - w.a * Math.sin(p), b * (1 - Math.cos(p)), z); parts.add(_t, V(rnd(2, 11), rnd(-2, 7), -S.fz * .15), rnd(.4, 1.7), rnd(.9, 1.7), 0, 22); }
 }
 export { layFlock } from './combat.js';

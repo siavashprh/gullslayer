@@ -17,7 +17,7 @@ export function startBoss() {
 const to = (st) => { const B = G.S.B; B.st = st; B.t = 0; };
 export const bossOpen = () => { const { S } = G, B = S.B; return !!B && (B.st === 'stalk' || B.st === 'stun') && boss.p.distanceTo(S.pos) < T.bossReach; };
 
-function breakGuard() { const S = G.S, B = S.B; to('stun'); B.post = 100; S.ts = .25; S.flash = .3; S.arm = Math.min(T.arm, S.arm + 3); fx.breakPosture(); pop('Guard broken', 1); parts.burst(boss.p, 26, 34, 2.4, .8, 4, V(0, 4, -S.fz)); }
+function breakGuard() { const S = G.S, B = S.B; to('stun'); B.post = 100; S.ts = .25; S.flash = .3; S.arm = Math.min(T.arm + S.perk.arm, S.arm + 3); fx.breakPosture(); pop('Guard broken', 1); parts.burst(boss.p, 26, 34, 2.4, .8, 4, V(0, 4, -S.fz)); }
 export function bossCut(dir) {
   const S = G.S, B = S.B; if (!B || B.st === 'dead') return; const p = boss.p;
   if (B.st === 'stun') { // finishing cut
@@ -47,11 +47,11 @@ export function bossStep(dt) {
   }
   if (B.st === 'strike') { // rears back, then stabs on a steady beat
     const beat = B.hitAt - B.t, n = clamp(1 - beat / .34, 0, 1); x = S.pos.x + (B.n % 2 ? 5 : -5); y = S.pos.y + 9 - n * n * 5; rz = 30 - n * n * 17; k = 11; rear = 1 - n; fold = n * .5; rate = 7; face = Math.PI;
-    if (beat <= 0) { const r = settle(B.phi0, true); if (r === 'deflect') { B.post += T.bossPosture; B.flinch = 1; if (B.post >= 100) { breakGuard(); return; } } B.n++; if (r === 'hit' || --B.beats <= 0) { to('stalk'); B.next = rnd(4.2, 6.5); } else { B.hitAt = B.t + (B.life === 1 && B.n === 2 ? .85 : .6); B.phi0 = S.phi; fx.tell(); } }
+    if (beat <= 0) { const r = settle(B.phi0, true); if (r === 'deflect') { B.post += T.bossPosture; B.flinch = 1; if (B.post >= 100) { breakGuard(); return; } } B.n++; if (r === 'hit' || --B.beats <= 0) { to('stalk'); B.next = rnd(4.2, 6.5) * S.gap; } else { B.hitAt = B.t + (B.life === 1 && B.n === 2 ? .85 : .6); B.phi0 = S.phi; fx.tell(); } }
   }
   if (B.st === 'gust') { const b = S.band; b.t += dt; if (b.t > 1.5) { x = 0; y = lip * .6; rz = 28; k = 6; } if (b.t > 1.75 && !b.hit) rake(); if (b.t > 2.1) { if (B.gusts-- > 0) gust(); else { b.on = 0; to('stalk'); B.next = rnd(3.5, 5.5); } } }
   k = 1 - Math.exp(-k * dt); const ox = p.x; p.z -= S.fz * dt; p.z += (S.z - rz - p.z) * k; p.x += (x - p.x) * k; p.y += (y - p.y) * k + Math.sin(B.flinch * 9) * B.flinch * .5;
-  boss.pose(dt, fold, rear); boss.flap(S.time, rate, amp); const r = boss.g.rotation; r.x += (-B.flinch * .5 - r.x) * k; r.y += (face - r.y) * Math.min(1, dt * 8); r.z = clamp(-(p.x - ox) / (dt || 1) * .015, -.5, .5) + (B.st === 'stun' ? Math.sin(S.time * 12) * .22 : 0); boss.g.position.copy(p);
+  boss.pose(dt, fold, rear); boss.flap(S.time, rate, amp); boss.watch(dt, B.st === 'stun' ? null : S.pos); const r = boss.g.rotation; r.x += (-B.flinch * .5 - r.x) * k; r.y += (face - r.y) * Math.min(1, dt * 8); r.z = clamp(-(p.x - ox) / (dt || 1) * .015, -.5, .5) + (B.st === 'stun' ? Math.sin(S.time * 12) * .22 : 0); boss.g.position.copy(p);
   if (B.age > T.bossTime && B.st === 'stalk' && !S.over) S.over = 'escape';
 }
 function begin(n, wind) { const S = G.S, B = S.B; to('strike'); B.beats = n; B.n = 0; B.hitAt = wind; B.phi0 = S.phi; fx.tell(); fx.screech(); }

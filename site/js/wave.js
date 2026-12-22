@@ -6,13 +6,14 @@ import * as THREE from 'three';
 // A wave is plain data. Three are alive at once: the one being ridden, the next one
 // rising on the left, and the last one rolling away on the right.
 export const makeWaveData = (cfg, seed, ox) => ({ a: cfg.a, b: cfg.b, curl: cfg.curl, seed, ox, open: 0, rise: 1 });
-export const W = { cur: null, left: null, right: null };
+export const W = { cur: null, left: null, right: null, t: 0 };
+export const lipPhi = (z, w = W.cur) => 1.72 + curlAt(z, w) * w.rise * 1.2;
 
 const sst = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
-export const heightAt = (z, w = W.cur) => { z += w.seed; return w.b * w.rise * (1 + 0.1 * Math.sin(z * 0.013) + 0.06 * Math.sin(z * 0.031 + 1)); };
+export const heightAt = (z, w = W.cur) => { z += w.seed; return w.b * w.rise * (1 + 0.1 * Math.sin(z * 0.013) + 0.06 * Math.sin(z * 0.031 + 1) + 0.035 * Math.sin(z * 0.045 - W.t * 1.1) + 0.02 * Math.sin(z * 0.09 + W.t * 1.7)); };
 export function curlAt(z, w = W.cur) {
   z += w.seed;
-  const n = Math.sin(z * 0.011 + 1) + Math.sin(z * 0.0173 + 2.3) * 0.8 + Math.sin(z * 0.0047) * 0.7;
+  const n = Math.sin(z * 0.011 + 1 + W.t * 0.22) + Math.sin(z * 0.0173 + 2.3) * 0.8 + Math.sin(z * 0.0047) * 0.7;
   return sst(0.1, 1.6, n) * w.curl;
 }
 export function surf(phi, z, out, w = W.cur) {
@@ -32,16 +33,16 @@ export function frame(phi, z, tan, nor, w = W.cur) {
 
 export const waveGLSL = /* glsl */`
 uniform float uA,uB,uCurl,uOpen,uPz,uT,uOx,uSd,uOcean;
-float hz(float z){z+=uSd;return uB*(1.+.1*sin(z*.013)+.06*sin(z*.031+1.));}
+float hz(float z){z+=uSd;return uB*(1.+.1*sin(z*.013)+.06*sin(z*.031+1.)+.035*sin(z*.045-uT*1.1)+.02*sin(z*.09+uT*1.7));}
 float curlz(float z){
-  float y=z+uSd;float n=sin(y*.011+1.)+sin(y*.0173+2.3)*.8+sin(y*.0047)*.7;
+  float y=z+uSd;float n=sin(y*.011+1.+uT*.22)+sin(y*.0173+2.3)*.8+sin(y*.0047)*.7;
   float c=smoothstep(.1,1.6,n)*uCurl;
   float far=smoothstep(170.,420.,uPz-z);
-  c=max(c,far*(.62+.3*sin(z*.02)));
+  c=max(c,far*(.62+.3*sin(z*.02+uT*.35)));
   float d=(z-uPz+35.)/95.;
   return c*(1.-uOpen*exp(-d*d));
 }
-float lipz(float z){return 1.72+curlz(z)*1.2+.05*sin(z*.21)+.04*sin(z*.47+uT);}
+float lipz(float z){return 1.72+curlz(z)*1.2+.06*sin(z*.21-uT*1.4)+.05*sin(z*.47+uT*2.3);}
 vec3 ring(float p,float z,float off){float b=hz(z);
   return vec3(uOx-(uA+off)*sin(p),b-(b+off)*cos(p),z);}
 vec3 waveP(float u,float z){
@@ -50,7 +51,9 @@ vec3 waveP(float u,float z){
     float y=b*.1*q*q/(1.+.25*q*q)+sin(p*3.+z*.02+uT*.4)*min(q,1.6)*1.4;
     return vec3(uOx-uA*p,mix(-4.,y,smoothstep(0.,.22,u)),z);}
   float L=lipz(z);
-  if(u<2.)return ring((u-1.)*L,z,0.);
+  if(u<2.){ // ripples climb the face as the wave draws water up; always outward, never through the board
+    float p=(u-1.)*L;float r=.5+.5*sin(p*8.5-uT*3.1+z*.13+sin(z*.05)*2.);r*=.5+.5*sin(p*3.-uT*1.3-z*.06);
+    return ring(p,z,uB*.030*r*smoothstep(0.,.3,p)*(1.-smoothstep(L-.35,L,p)));}
   float w=u-2.,pb=min(L,1.9);
   if(w<.5){float k=w*2.;return ring(mix(L,pb,k),z,uA*.2*sin(min(1.,k*1.4)*1.5708));}
   float k=(w-.5)*2.;vec3 q=ring(pb,z,uA*.2);
@@ -66,7 +69,7 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 `;
 
 export const U = {
-  uShift: { value: 0 }, uStars: { value: 0 }, uPz: { value: 0 }, uT: { value: 0 },
+  uShift: { value: 0 }, uStars: { value: 0 }, uMood: { value: new THREE.Vector4(1, 0, 0, 0) }, uPz: { value: 0 }, uT: { value: 0 },
   uDeep: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uPale: { value: new THREE.Color() },
   uFoam: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() }, uSkyTop: { value: new THREE.Color() },
   uCloud: { value: new THREE.Color() }, uFuji: { value: new THREE.Color() }, uSun: { value: new THREE.Color() },
@@ -74,7 +77,7 @@ export const U = {
 };
 
 // Uniforms that belong to one wave; the rest are shared.
-export const slotUniforms = () => ({ ...U, uA: { value: 26 }, uB: { value: 24 }, uCurl: { value: .8 }, uOpen: { value: 0 }, uOx: { value: 0 }, uSd: { value: 0 }, uOcean: { value: 7 }, uBand: { value: new THREE.Vector3(0, .28, 0) } });
+export const slotUniforms = () => ({ ...U, uA: { value: 26 }, uB: { value: 24 }, uCurl: { value: .8 }, uOpen: { value: 0 }, uOx: { value: 0 }, uSd: { value: 0 }, uTint: { value: new THREE.Vector4(0, 0, 0, 0) }, uOcean: { value: 7 }, uBand: { value: new THREE.Vector3(0, .28, 0) } });
 
 export function makeWave(uniforms, rows = 300) {
   const cols = [];
@@ -96,23 +99,23 @@ export function makeWave(uniforms, rows = 300) {
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms, side: THREE.DoubleSide,
     vertexShader: waveGLSL + /* glsl */`
-    varying vec3 vP;varying float vU,vPhi,vLip,vD;
+    varying vec3 vP;varying float vU,vPhi,vLip,vD,vC;
     void main(){
-      float z=uPz-position.y;vU=position.x;vLip=lipz(z);
+      float z=uPz-position.y;vC=curlz(z);vU=position.x;vLip=lipz(z);
       vPhi=vU<1.?-uOcean*pow(1.-vU,1.6):(vU-1.)*vLip;
       vec3 p=waveP(vU,z);vP=p;vP.x-=uOx;vD=position.y;
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
     }`,
     fragmentShader: noiseGLSL + /* glsl */`
-    uniform vec3 uDeep,uMid,uPale,uFoam,uHaze,uInk,uBand;uniform float uA,uT,uStars;
-    varying vec3 vP;varying float vU,vPhi,vLip,vD;
+    uniform vec3 uDeep,uMid,uPale,uFoam,uHaze,uInk,uBand;uniform float uA,uT,uStars;uniform vec4 uTint;
+    varying vec3 vP;varying float vU,vPhi,vLip,vD,vC;
     float band(float q,float w){float f=max(fwidth(q),.0001);float d=abs(fract(q)-.5);
       return mix(1.-smoothstep(w-f,w+f,d),w*2.,smoothstep(.35,.9,f));}
     void main(){
       float z=vP.z;vec3 col;
       // face: long tapering stripes that climb from trough to lip
       float ph=max(vPhi,0.);
-      float q=z*.075+ph*ph*.55+sin(ph*2.6+z*.03)*.3+vn(vec2(z*.05,ph*2.))*.7;
+      float q=z*.075+ph*ph*.55+sin(ph*2.6+z*.03)*.3+vn(vec2(z*.05,ph*2.-uT*.55))*.9;
       float tw=.5+.5*sin(q*1.7+ph*2.2);
       col=uDeep;
       float a=band(q,.10+.19*tw);
@@ -120,6 +123,9 @@ export function makeWave(uniforms, rows = 300) {
       col=mix(col,uPale,band(q+.03,(.10+.19*tw)*.42));
       col=mix(col,uPale,band(q*3.+.4,.045)*.75*(1.-a));
       col=mix(col,uDeep*.82,(1.-smoothstep(.0,.5,ph))*.35);
+      // threads of water being pulled up the face
+      float th=vn(vec2(z*.55+ph*1.5,ph*5.-uT*2.6)),tf=fwidth(th);col=mix(col,uPale,smoothstep(.74-tf,.74+tf,th)*smoothstep(.1,.5,ph)*(1.-smoothstep(120.,260.,vD))*.8);
+      col=mix(col,uTint.rgb,uTint.a*(.55*a+.2));
       // open sea: contour lines like combed water
       if(vPhi<.35){
         float r=vP.x*.085+sin(z*.03+vP.x*.02)*1.1+vn(vec2(vP.x*.05,z*.035))*2.4;
@@ -127,6 +133,9 @@ export function makeWave(uniforms, rows = 300) {
         s=mix(s,uMid,band(r,.12+.2*k));s=mix(s,uPale,band(r+.02,.03+.07*k));
         float fl=vn(vec2(vP.x*.22,z*.12));float ff=fwidth(fl);
         s=mix(s,uFoam,smoothstep(.8-ff,.8+ff,fl)*.9);
+        // white water boiling where the lip comes down
+        float wf=vn(vec2(z*.21+vPhi*2.,vPhi*7.+uT*2.2))*.7+vn(vec2(z*.6,vPhi*16.-uT*3.))*.3,ww=fwidth(wf),wk=smoothstep(.35,.95,vC)*(1.-smoothstep(.0,.55,abs(vPhi+.2)));
+        s=mix(s,uFoam,smoothstep(1.02-.75*wk-ww,1.02-.75*wk+ww,wf));
         col=mix(s,col,smoothstep(-.05,.32,vPhi));
       }
       // foam that drips down from the lip in pointed fingers
@@ -141,7 +150,7 @@ export function makeWave(uniforms, rows = 300) {
         float rim=1.-smoothstep(d+.75-w,d+.75+w,e);
         col=mix(col,uInk,rim*.85);
         vec3 fc=uFoam;
-        float curls=vn(vec2(z*.55,vPhi*uA*.5+uT*.6));
+        float curls=vn(vec2(z*.55+uT*.3,vPhi*uA*.5+uT*1.6));
         fc=mix(fc,uPale,smoothstep(.60,.66,curls)*.75);
         fc=mix(fc,uMid,(1.-smoothstep(.0,.06,abs(curls-.44)))*.28);
         if(vU>2.5){float bq=z*.045+vU*3.+vn(vec2(z*.03,vU*9.))*1.6;
@@ -221,8 +230,9 @@ export function makeClaws(uniforms) {
       float z=zi+(r-.5)*2.;float L=lipz(z);
       float sc=uA*(.10+.13*r*r+.07*curlz(z));
       vec2 t=vec2(-cos(L),sin(L)),n=vec2(sin(L),cos(L));
-      float ro=(r2-.5)*.7+sin(uT*2.+key)*.08;
-      vec2 q=vec2(position.x*cos(ro)-position.y*sin(ro),position.x*sin(ro)+position.y*cos(ro));
+      float gr=sin(uT*1.5+key*1.7);float ro=(r2-.5)*.7+gr*.16;sc*=1.+.13*sin(uT*1.1+key*2.3);
+      float bn=gr*.22*max(0.,position.x);vec2 pq=vec2(position.x,position.y-bn*position.x);
+      vec2 q=vec2(pq.x*cos(ro)-pq.y*sin(ro),pq.x*sin(ro)+pq.y*cos(ro));
       vec3 b=ring(L,z,0.);
       vec3 p=b+vec3(t*q.x*sc+n*q.y*sc,position.z*sc*1.3);
       vN=vec3(t*normal.x+n*normal.y,normal.z);vX=position.x;vD=uPz-z;
@@ -243,8 +253,24 @@ export function makeSky() {
     uniforms: U, side: THREE.BackSide, depthWrite: false, depthTest: false,
     vertexShader: `varying vec3 vR;void main(){vR=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position*100.,1.);gl_Position=p.xyww;}`,
     fragmentShader: noiseGLSL + /* glsl */`
-    uniform vec3 uHaze,uSkyTop,uCloud,uFuji,uSun,uInk,uFoam;uniform float uT,uBolt,uSeed,uStars;varying vec3 vR;
+    uniform vec3 uHaze,uSkyTop,uCloud,uFuji,uSun,uInk,uFoam;uniform float uT,uBolt,uSeed,uStars;uniform vec4 uMood;varying vec3 vR;
     float fb(vec2 p){return vn(p)*.55+vn(p*2.1+3.)*.3+vn(p*4.3+9.)*.15;}
+    vec3 col;float E; // running colour, and how wide an ink line is here
+    void lay(float d,vec3 c,float a){float w=max(fwidth(d),.0008);col=mix(col,uInk,(1.-smoothstep(E-w,E+w,d))*a*.75);col=mix(col,c,(1.-smoothstep(-w,w,d))*a);}
+    float pill(vec2 p,vec2 c,float hl,float r){p-=c;p.x=max(abs(p.x)-hl,0.);return length(p)-r;}
+    // suyari-gasumi: long mist bands with rounded ends, stacked and overlapping
+    void mist(float az,float el,float a,vec3 c){for(int i=0;i<7;i++){float k=float(i),s=h21(vec2(k,3.));float y=.09+.105*k+.02*s;float x=mod(s*6.+uT*(.004+.004*s)+k*1.9,5.)-2.5;
+      vec2 q=vec2(az*cos(el),el);float d=pill(q,vec2(x,y),.55+.5*s,.022+.012*s);d=min(d,pill(q,vec2(x+.42,y+.036),.36+.3*s,.018));d=min(d,pill(q,vec2(x-.5,y-.03),.3,.015));
+      lay(d,mix(c,uFoam,smoothstep(y-.03,y+.05,el)),a);}}
+    // iwashi-gumo: rows of small fish-scale clouds, getting bigger overhead
+    void scales(float az,float el,float a){float v=log(max(el,.03))*5.2;float row=floor(v);float sc=5.5+mod(row,3.);vec2 g=vec2(az*sc+row*.37+uT*.012,v);vec2 id=floor(g);vec2 f=fract(g)-.5;f.x+=(h21(id+5.)-.5)*.4;
+      float m=fb(vec2(az*1.4+uT*.004,el*3.2+4.));float r=mix(.05,.47,smoothstep(.42,.68,m));f.y+=f.x*f.x*.55;float d=(length(f*vec2(.62,1.25))-r)*.12;if(el>.07&&r>.08)lay(d,uFoam,a*smoothstep(.07,.13,el));}
+    // storm ceiling: heavy scalloped rolls hanging one behind another
+    void rolls(float az,float el,float a){for(int i=0;i<4;i++){float k=float(i);float n=3.2-k*.45;float x=az*n+k*.37+uT*(.02+.012*k);float cell=floor(x);float s=h21(vec2(cell,k+9.));float u=(fract(x)-.5)*2.;
+      float base=.82-.155*k-.05*s+.03*sin(az*2.+k);float bulge=(.13+.05*s)*sqrt(max(0.,1.-u*u*.92));float d=base-bulge-el;d*=.55;
+      vec3 c=mix(uCloud,uSkyTop,.75-.22*k);lay(-(-d)*1.,c,a);
+      vec2 q=vec2(u*.5,(el-(base-bulge*.25))*3.2);float r=length(q),an=atan(q.y,q.x);float sp=abs(fract(r*5.5-an/6.2832-uT*.05)-.5);if(d<-.004)col=mix(col,uInk,step(sp,.055)*step(r,.42)*a*.5);}}
+    float ridge(float az,float k){return .5*vn(vec2(az*3.1+k*7.,k))+.3*vn(vec2(az*7.3,k+4.))+.2*vn(vec2(az*17.,k+8.));}
     void main(){
       vec3 d=normalize(vR);float az=atan(d.x,-d.z),el=asin(d.y);
       // bokashi: hand-wiped gradation, darkest at the very top
@@ -253,13 +279,14 @@ export function makeSky() {
       // sun
       vec2 sp=vec2(az-.42,el-.36);float sr=length(sp);float w=fwidth(sr);
       c=mix(uSun,c,smoothstep(.135-w,.135+w,sr));
-      // flat clouds with an ink edge, long and horizontal
-      vec2 cp=vec2(az*2.2+uT*.006,el*7.);
-      float n=fb(cp)-.12*smoothstep(.5,1.2,el)-.18*(1.-smoothstep(.05,.22,el))-uStars*.14;
-      float fw=max(fwidth(n),.002);
-      float cl=smoothstep(.56-fw,.56+fw,n),ed=smoothstep(.545-fw,.545+fw,n);
-      vec3 cc=mix(uCloud,uFoam,smoothstep(.66-fw,.66+fw,n)*.8);
-      c=mix(c,mix(c,uInk,.55),ed);c=mix(c,cc,cl);
+      E=.0035;col=c;float seam=1.-smoothstep(2.6,3.05,abs(az)); // hide where the angle wraps, behind the player
+      float calmA=1.-uStars*.75;
+      if(uMood.x>.02)mist(az,el,uMood.x*seam*calmA,uCloud);
+      if(uMood.z>.02)scales(az,el,uMood.z*seam*calmA);
+      if(uMood.w>.02){float ha=length(sp);for(int i=0;i<3;i++){float R=.19+.07*float(i);col=mix(col,uSun,(1.-smoothstep(.0025,.005,abs(ha-R)))*uMood.w*(.5-.13*float(i)));}mist(az+1.3,el*1.25,uMood.w*seam*calmA*.92,uCloud);}
+      // far ranges, paler with distance
+      for(int i=0;i<2;i++){float k=float(i);float hh=(.055-.02*k)*ridge(az,k)+.014*(1.-k)+.006;float out_=smoothstep(.25,.6,abs(az-.17));hh*=mix(.35,1.,out_);lay((el-hh)*.9,mix(mix(uFuji,uHaze,.62-.3*k),uHaze,1.-smoothstep(-.01,.05,el)),1.);}
+      c=col;
       // Fuji, straight ahead and a little to the right
       float fx=az-.17;float s=abs(fx);
       float h=.235*exp(-s*3.9)+.012; h=min(h,.205+.004*sin(fx*160.));
@@ -269,8 +296,16 @@ export function makeSky() {
       c=mix(c,uInk,ln*.8);
       float cap=.135+.03*abs(fract(fx*17.+.2)-.5)*2.+.018*abs(fract(fx*41.)-.5)*2.;
       vec3 fc=mix(uFuji,uFoam,smoothstep(cap-fe,cap+fe,el));
-      fc=mix(fc,uHaze,(1.-smoothstep(.0,.09,el))*.75);
+      // snow running down the gullies, and tree lines at the foot
+      float gu=vn(vec2(fx*70.,el*9.));fc=mix(fc,uFoam,step(.62,gu)*smoothstep(cap-.07,cap,el)*step(el,cap));fc=mix(fc,uInk,step(.72,vn(vec2(fx*150.,el*46.)))*(1.-smoothstep(.05,.085,el))*.45);
+      fc=mix(fc,uHaze,(1.-smoothstep(.0,.07,el))*.75);
       c=mix(c,fc,body);
+      col=c;if(uMood.y>.02)rolls(az,el,uMood.y*seam*calmA);
+      // a band of mist always crosses the mountain
+      {float d=pill(vec2(az,el),vec2(.02+.03*sin(uT*.05),.062),.2,.011);d=min(d,pill(vec2(az,el),vec2(.33+.02*sin(uT*.04+2.),.082),.13,.009));lay(d,mix(uHaze,uFoam,.45),calmA);}
+      // sails on the horizon
+      for(int i=0;i<5;i++){float k=float(i);float x=mod(h21(vec2(k,21.))*3.+uT*.0016*(1.+k*.3),3.)-1.5;float z=.014+.012*h21(vec2(k,5.));vec2 q=vec2((az-x)/z,el/z);float d=max(abs(q.x+.12*q.y)-(.55-.2*q.y),max(q.y-1.7,.25-q.y));if(el<.06)lay(d*z*.6,uFoam,1.-uStars);d=max(abs(q.x)-.8,abs(q.y-.1)-.14);if(el<.06)lay(d*z*.6,uInk,1.-uStars);}
+      c=col;
       // bolt
       if(uBolt>0.){
         float bx=az+.35-uSeed*.9;float y=el*9.+uSeed*20.;
@@ -283,7 +318,7 @@ export function makeSky() {
       if(uStars>0.&&el>0.){
         vec2 q=vec2(az*15.*cos(el),el*15.);vec2 id=floor(q);vec2 f=fract(q)-.5;float hs=h21(id);
         vec2 off=(vec2(h21(id+3.),h21(id+7.))-.5)*.6;float sr2=hs>.95?.12:.03+.04*hs;float sd=length(f-off);
-        c=mix(c,uFoam,uStars*(1.-smoothstep(sr2-.02,sr2+.02,sd))*step(.35,hs)*(1.-body));
+        c=mix(c,uFoam,uStars*(1.-smoothstep(sr2-.02,sr2+.02,sd))*step(.35,hs)*(1.-body)*(.75+.25*sin(uT*3.+hs*40.)));
         vec2 cm=vec2(az+.55,el-.75);cm=vec2(cm.x*.9+cm.y*.43,-cm.x*.43+cm.y*.9);
         float tail=step(0.,cm.x)*step(cm.x,.5)*step(abs(cm.y),.022*(1.-cm.x*2.)*(.6+.4*vn(vec2(cm.x*9.,cm.y*160.))));
         c=mix(c,uFoam,uStars*max(tail,1.-step(.028,length(cm))));

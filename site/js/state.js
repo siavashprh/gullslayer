@@ -12,16 +12,17 @@ export const TAU = Math.PI * 2;
 export const G = { S: null, mode: 'title', bot: null, I: { x: 0, y: 0, jump: false }, slashQ: 0, parryQ: 0 };
 
 export const freshState = () => ({
+  boons: [], swell: 1, perk: { launch: 1, arm: 0, window: 1, heal: T.countersPerHeal, points: 1, tube: false, blast: 1, gate: 1 }, tubeBreath: 0, omenT: 0, run: null, runCool: 5, lipSpray: 0, fishT: 4, whaleT: 14,
   mode: 'wave', time: 0, dt: 0, stage: 0, stageT: 0, ts: 1, stop: 0,
   // on the face: phi is how far up, th the board's heading, vs / fz the velocity up the face / down the line
   phi: .15, th: .2, vs: 8, fz: 46, z: 0, steer: 0, load: 0, slip: 0, comp: 0, compV: 0, charge: 0, prime: 0, primeT: 0, held: false,
   // in the air
   x: 0, y: 0, vx: 0, vy: 0, spin: 0, spinV: 0, flip: 0, flipV: 0, spinN: 0, flipN: 0, airT: 0, airTop: 0, transfer: false, tuck: 0,
   pos: V(), tan: V(-1, 0, 0), normal: V(0, 1, 0), q: new THREE.Quaternion(),
-  hp: T.hp, safe: 1.5, wipeT: 0, stum: 0, arm: T.arm, chain: 0, cool: 0, lunge: null, target: null, lastCut: '', atkT: 13, focus: 0,
+  hp: T.hp, maxHp: T.hp, gap: 1, pts: 1, safe: 1.5, wipeT: 0, stum: 0, arm: T.arm, chain: 0, cool: 0, lunge: null, target: null, lastCut: '', atkT: 13, focus: 0,
   parryT: 0, parryAge: 9, parryCool: 0,
   score: 0, pend: 0, mult: 1, last: '', bankT: 0, cleanRow: 0,
   gateN: 0, gateT: -9, nextZ: -170, barrel: 0, inTube: false, lipT: 0, topTh: 0, topT: 0,
   open: 0, wakeZ: 0, shake: 0, flash: 0, band: { x: 0, on: 0, t: 0, hit: 0 }, B: null, final: '', over: false, boltT: 5,
-  seen: {}, stats: { gulls: 0, chain: 0, air: 0, bank: 0, deflects: 0, counters: 0, gates: 0, tube: 0, gold: 0, stage: 0, cleanRow: 0, bossLives: 0, hurtBefore: 0, transfers: 0, both: false, won: false, hp: 0 }
+  seen: {}, stats: { gulls: 0, chain: 0, air: 0, bank: 0, deflects: 0, counters: 0, shrines: 0, lanterns: 0, boons: 0, gates: 0, tube: 0, gold: 0, stage: 0, cleanRow: 0, bossLives: 0, hurtBefore: 0, transfers: 0, both: false, won: false, hp: 0 }
 });

@@ -1,9 +1,10 @@
 // Renderer, scene, and everything placed in it.
 import * as THREE from 'three';
-import { STAGES, SPACE } from './config.js';
+import { STAGES, SPACE, KINDS } from './config.js';
+import { pick } from './state.js';
 import { W, U, makeWaveData, slotUniforms, makeWave, makeClaws, makeSea, makeSky, makePost } from './wave.js';
 import { opt } from './settings.js';
-import { Surfer, Bird, Strokes, Particles, Wake, makeTorii, makeBoat } from './actors.js';
+import { Surfer, Bird, Strokes, Particles, Wake, makeTorii, makeBoat, Lanterns, Fish, makeWhale } from './actors.js';
 
 const PAL = { uDeep: 'deep', uMid: 'mid', uPale: 'pale', uFoam: 'foam', uHaze: 'haze', uSkyTop: 'top', uCloud: 'cloud', uFuji: 'fuji', uSun: 'sun' };
 THREE.ColorManagement.enabled = false;
@@ -29,20 +30,27 @@ export const hero = new Surfer(); scene.add(hero.g, hero.sash, hero.trail);
 export const parts = new Particles(scene), strokes = new Strokes(scene), wake = new Wake(scene);
 export const birds = Array.from({ length: 13 }, () => new Bird(scene)), boss = new Bird(scene);
 boss.set('boss'); boss.g.scale.setScalar(8.5);
-export const gates = Array.from({ length: 6 }, () => ({ g: makeTorii(), on: false })), boats = Array.from({ length: 4 }, () => ({ g: makeBoat(), on: false }));
+export const lanterns = new Lanterns(scene), fish = new Fish(scene), whale = makeWhale(), gates = Array.from({ length: 9 }, () => ({ g: makeTorii(), on: false })), boats = Array.from({ length: 4 }, () => ({ g: makeBoat(), on: false }));
 for (const o of [...gates, ...boats]) { o.g.visible = false; scene.add(o.g); }
+whale.visible = false; scene.add(whale);
 
-export function palette(p, k) { for (const u in PAL) U[u].value.lerp(p[PAL[u]], k); post.uniforms.uRain.value += (p.rain - post.uniforms.uRain.value) * k; }
+export function palette(p, k) { for (const u in PAL) U[u].value.lerp(p[PAL[u]], k); for (let i = 0; i < 4; i++) { const k4 = 'xyzw'[i]; U.uMood.value[k4] += ((p.mood === i ? 1 : 0) - U.uMood.value[k4]) * k; } post.uniforms.uRain.value += (p.rain - post.uniforms.uRain.value) * k; }
 
 // ---------- the three waves ----------
 let seed = 0; const cfg = i => STAGES[Math.min(i, STAGES.length - 1)];
 const spacing = (a, b) => a.a * 2.7 + b.a * 2.05;
-export function resetWaves() { seed = Math.random() * 900; W.cur = makeWaveData(cfg(0), seed, 0); W.right = null; raiseNext(1); U.uShift.value = 0; }
-export function raiseNext(stage) { const c = cfg(stage); W.left = makeWaveData(c, seed += 431, 0); W.left.ox = W.cur.ox - spacing(W.cur, W.left); W.left.rise = .3; }
+const shaped = (i, k) => { const c = cfg(i); return { a: c.a * (k.a || 1), b: c.b * (k.b || 1), curl: Math.min(1.25, c.curl * (k.curl || 1)) }; };
+let lastKinds = [];
+export function resetWaves() { seed = Math.random() * 900; lastKinds = []; W.cur = makeWaveData(cfg(0), seed, 0); W.cur.kind = KINDS[0]; W.right = null; raiseNext(1); U.uShift.value = 0; }
+export function raiseNext(stage, owned = []) {
+  // never offer a power already held, or one just turned down
+  let l = KINDS.slice(1).filter(k => !owned.includes(k.id) && !lastKinds.includes(k.id)); if (!l.length) l = KINDS.slice(1); const k = pick(l); lastKinds = [k.id, ...lastKinds].slice(0, 2);
+  W.left = makeWaveData(shaped(stage, k), seed += 431, 0); W.left.kind = k; W.left.age = 0; W.left.sink = false; W.left.ox = W.cur.ox - spacing(W.cur, W.left); W.left.rise = .3; }
 // The world is re-centred on the wave being ridden. Returns how far everything else must move.
-export function crossOver(stage) { const dx = -W.left.ox; W.right = W.cur; W.right.ox += dx; W.right.open = 0; W.cur = W.left; W.cur.ox = 0; W.cur.rise = 1; raiseNext(stage + 1); U.uShift.value -= dx; return dx; }
+export function crossOver(stage, owned) { const dx = -W.left.ox; W.right = W.cur; W.right.ox += dx; W.right.open = 0; W.cur = W.left; W.cur.ox = 0; W.cur.rise = 1; raiseNext(stage + 1, owned); U.uShift.value -= dx; return dx; }
+const _c = new THREE.Color();
 export function syncWaves() {
-  for (const k in slots) { const w = W[k], s = slots[k]; s.m.visible = s.c.visible = !!w; if (!w) continue; const u = s.u; u.uA.value = w.a; u.uB.value = w.b * w.rise; u.uCurl.value = w.curl * w.rise; u.uOpen.value = w.open; u.uOx.value = w.ox; u.uSd.value = w.seed; }
+  for (const k in slots) { const w = W[k], s = slots[k]; s.m.visible = s.c.visible = !!w; if (!w) continue; const u = s.u; u.uA.value = w.a; u.uB.value = w.b * w.rise; u.uCurl.value = w.curl * w.rise; u.uOpen.value = w.open; u.uOx.value = w.ox; u.uSd.value = w.seed; const c = w.kind?.col; if (c) { _c.set(c); u.uTint.value.set(_c.r, _c.g, _c.b, k === 'left' ? .75 : k === 'cur' ? .22 : 0); } else u.uTint.value.w = 0; }
 }
 
 // ---------- drawing ----------

@@ -1,25 +1,25 @@
 // Entry point: one simulation step, the frame loop, and the menus.
 import { T, STAGES } from './config.js';
 import { G, V, clamp, damp, rnd, freshState } from './state.js';
-import { W, U, surf, phiOfX } from './wave.js';
-import { hero, parts, strokes, wake, birds, boss, gates, boats, post, view, resize, render, resetWaves, syncWaves, palette, cam, setDetail, frameFor } from './world.js';
-import { readInput, clear, on } from './input.js';
+import { W, U, surf, phiOfX, heightAt } from './wave.js';
+import { hero, parts, strokes, wake, birds, boss, fish, whale, post, view, resize, render, resetWaves, syncWaves, palette, cam, setDetail, frameFor } from './world.js';
+import { readInput, clear, on, rumble } from './input.js';
 import { ride, fly, speed } from './physics.js';
 import { swordStep, moveBirds, threats } from './combat.js';
 import { bossStep, bandUniform, startBoss, bossThreat } from './boss.js';
-import { stageStep, moveProps, nextStage, bank } from './rules.js';
-import { camStep, camReset } from './camera.js';
+import { stageStep, moveProps, nextStage, bank, clearProps, runTarget } from './rules.js';
+import { camStep, camReset, camDress } from './camera.js';
 import { hud, menu, results, ui } from './hud.js';
-import { openMenu, closeMenu, onAction, menuPad, padIdle } from './menu.js';
-import { opt } from './settings.js';
+import { openMenu, closeMenu, onAction, menuPad, padIdle, syncSettings, dressing } from './menu.js';
+import { opt, saveOpt, LEVEL } from './settings.js';
 import { makeBot } from './bot.js';
 import * as snd from './audio.js';
 
 const $ = id => document.getElementById(id), _s = V();
 
 function reset() {
-  G.S = freshState(); resetWaves(); palette(STAGES[0], 1); U.uStars.value = 0; const S = G.S; surf(S.phi, 0, S.pos); camReset(); wake.h.length = 0; hero.a = null;
-  for (const b of birds) { b.alive = false; b.g.visible = false; b.wait = rnd(0, 1.5); } boss.g.visible = false; for (const o of [...gates, ...boats]) { o.on = false; o.g.visible = false; }
+  G.S = freshState(); W.t = 0; const lv = LEVEL[G.mode === 'play' ? opt.level : 'normal']; Object.assign(G.S, { hp: lv.hp, maxHp: lv.hp, gap: lv.gap, pts: lv.pts }); resetWaves(); palette(STAGES[0], 1); U.uStars.value = 0; const S = G.S; surf(S.phi, 0, S.pos); camReset(); wake.h.length = 0; hero.a = null;
+  for (const b of birds) { b.alive = false; b.g.visible = false; b.wait = rnd(0, 1.5); } boss.g.visible = false; clearProps(); whale.visible = false; for (const f of fish.l) { f.on = false; f.g.visible = false; }
 }
 function tumble(dt) {
   const S = G.S; S.wipeT += dt; const fz = S.fz * (1 - Math.min(1, S.wipeT) * .55); S.z -= fz * dt; S.phi = damp(clamp(phiOfX(S.pos.x), -.9, 1.3), .1, 2, dt); surf(S.phi, S.z, _s);
@@ -30,7 +30,7 @@ function tumble(dt) {
 export function step(real) {
   const S = G.S; readInput(); let dt;
   if (S.stop > 0) { S.stop -= real; dt = real * .04; } else { S.ts = Math.min(1, S.ts + real * 1.6); dt = real * S.ts; }
-  S.dt = dt; S.time += dt; S.safe = Math.max(0, S.safe - dt); S.stum = Math.max(0, S.stum - dt);
+  S.dt = dt; S.time += dt; W.t = S.time; S.safe = Math.max(0, S.safe - dt); S.stum = Math.max(0, S.stum - dt);
   // body spring: every landing, pump and g-load passes through the knees
   S.compV += (-S.comp * 190 - S.compV * 15) * dt; S.comp = clamp(S.comp + S.compV * dt, -.8, .4);
   stageStep(dt); if (S.mode === 'wave') ride(dt); else if (S.mode === 'air') fly(dt); else tumble(dt);
@@ -38,15 +38,15 @@ export function step(real) {
 
   hero.g.position.copy(S.pos); hero.update(dt, { mode: S.mode, crouch: G.I.jump, steer: S.mode === 'wave' ? S.steer : 0, comp: S.comp, load: S.mode === 'wave' ? S.load : 0, tuck: S.tuck, vy: S.vy, tube: S.inTube, stum: S.stum > 0, tumble: S.mode === 'wipe' ? S.wipeT : 0 });
   hero.after(dt, S.pos); hero.g.visible = !(S.safe > 0 && S.time > 2 && S.mode !== 'wipe' && Math.floor(S.time * 14) % 2);
-  if (Math.abs(S.wakeZ - S.z) > 1.1) { S.wakeZ = S.z; const p = S.pos.clone().addScaledVector(S.normal, .12).add(V(0, 0, 2)), w = 1.5 + Math.min(1.6, Math.abs(S.slip) * .07); wake.push(p.clone().addScaledVector(S.tan, w), p.clone().addScaledVector(S.tan, -w), S.mode === 'wave'); }
+  if (Math.abs(S.wakeZ - S.z) > 1.1) { S.wakeZ = S.z; const p = S.pos.clone().addScaledVector(S.normal, .3).add(V(0, 0, 2)), w = 1.5 + Math.min(1.6, Math.abs(S.slip) * .07); wake.push(p.clone().addScaledVector(S.tan, w), p.clone().addScaledVector(S.tan, -w), S.mode === 'wave'); }
   parts.update(dt); strokes.update(real, cam);
 
   const climb = S.mode === 'air' || S.phi > .8 && S.vs > 0; S.open = damp(S.open, climb ? 1 : 0, climb ? 6 : 1.3, dt); W.cur.open = S.open; syncWaves(); bandUniform(); U.uPz.value = S.z; U.uT.value = S.time;
   if (S.final === 'up') U.uStars.value = Math.min(1, U.uStars.value + dt * .4);
   if (S.stage === 1 || S.stage === 3 && !S.final) { S.boltT -= dt; if (S.boltT < 0) { S.boltT = rnd(4, 9); U.uBolt.value = 1; U.uSeed.value = Math.random(); } } U.uBolt.value = Math.max(0, U.uBolt.value - real * 2.6);
-  camStep(real, dt);
-  const fast = clamp((speed(S) - 45) / 45, 0, 1), p = post.uniforms, calm = !opt.motion; p.uSpeed.value = calm ? 0 : damp(p.uSpeed.value, S.lunge ? 1 : S.mode === 'wave' ? fast * .9 : S.vy < -30 ? .6 : 0, 6, real);
-  S.flash = Math.max(0, S.flash - real * 2.2); p.uFlash.value = calm ? 0 : S.flash; snd.ambience(fast, S.mode === 'air', S.inTube); if (G.mode === 'play') snd.music(STAGES[S.stage].mus);
+  if (dressing()) camDress(real); else camStep(real, dt);
+  const fast = clamp((speed(S) - 45) / 45, 0, 1), p = post.uniforms, calm = !opt.flash; p.uSpeed.value = calm ? 0 : damp(p.uSpeed.value, S.lunge ? 1 : S.mode === 'wave' ? fast * .9 : S.vy < -30 ? .6 : 0, 6, real);
+  S.flash = Math.max(0, S.flash - real * 2.2); p.uFlash.value = calm ? 0 : S.flash; snd.ambience({ speed: fast + .15, up: clamp(S.phi, 0, 1), load: S.load, slip: Math.abs(S.slip), steer: S.steer, air: S.mode === 'air', height: Math.max(0, S.pos.y - heightAt(S.z)), fall: S.vy, tube: S.inTube, quiet: G.mode !== 'play' }); if (G.mode === 'play') snd.music(STAGES[S.stage].mus);
 
   if (G.mode === 'play') { if (S.final === 'up' && S.vy < 6) finish('won'); else if (S.over === 'escape' && S.mode === 'wave') finish('escape'); else if (S.over === 'drown' && S.wipeT > 1.6) finish('drown'); }
 }
@@ -58,20 +58,22 @@ function pause() { if (G.mode !== 'play') return; G.mode = 'paused'; snd.pause(t
 function resume() { G.mode = 'play'; $('hud').style.visibility = ''; closeMenu(); snd.pause(false); leaveFocus(); last = performance.now(); }
 function toMenu() { snd.pause(false); snd.silence(); G.mode = 'title'; G.bot = title; reset(); last = performance.now(); $('hud').hidden = $('over').hidden = true; menu(); openMenu('title'); }
 function finish(how) { bank(false); G.mode = 'over'; results(how); if (how !== 'won') snd.fx.end(); snd.silence(); $('hud').hidden = true; $('over').hidden = false; $('again').focus(); if (how !== 'won') { G.bot = title; reset(); } }
-let muted = false; on.pause = pause; on.again = begin; on.mute = () => { muted = !muted; snd.mute(muted); ui.pop(muted ? 'Sound off' : 'Sound on'); };
-onAction({ play: begin, resume, quit: toMenu, changed(k) { if (k === 'picture') setDetail(); if (k === 'volume' || k === 'music') { muted = false; snd.levels(); } if (G.mode === 'paused') render(); } });
+on.pause = pause; on.again = begin; const toggle = k => { opt.mute[k] = !opt.mute[k]; saveOpt(); syncSettings(); snd.levels(); }; on.mute = () => toggle('volume');
+document.addEventListener('click', e => { const b = e.target.closest('[data-mute]'); if (b) { toggle(b.dataset.mute); if (G.mode === 'play') b.blur(); } });
+onAction({ play: begin, resume, quit: toMenu, changed(k) { if (k === 'picture') setDetail(); if (k in opt.mute) { opt.mute[k] = false; opt.mute.volume = k === 'volume' ? false : opt.mute.volume; saveOpt(); syncSettings(); } if (k === 'all') setDetail(); snd.levels(); if (G.mode === 'paused') render(); } });
 $('again').onclick = begin; $('tomenu').onclick = toMenu; $('pbtn').onclick = pause;
 addEventListener('resize', () => { if (G.mode === 'paused') render(); });
 
 // ---------- frame loop ----------
 let last = performance.now(), slow = 0;
+let fN = 0, fT = 0; const fps = raw => { $('fps').hidden = !opt.fps; fN++; fT += raw; if (fT > .5) { $('fps').textContent = Math.round(fN / fT) + ' fps'; fN = fT = 0; } };
 function loop(now) {
   requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; if (G.mode !== 'play') menuPad(); if (G.mode === 'paused' || document.hidden) return;
-  const dt = clamp(raw, .001, .05), n = Math.ceil(dt / .0125), mode = G.mode; for (let i = 0; i < n && G.mode === mode; i++) step(dt / n);
+  fps(raw); const dt = clamp(raw, .001, .05) * (G.mode === 'play' ? opt.speed / 100 : 1), n = Math.ceil(dt / .0125), mode = G.mode; for (let i = 0; i < n && G.mode === mode; i++) step(dt / n);
   if (G.mode !== 'play' && (G.S.stage > 1 || G.S.over) && !G.S.final) reset(); frameFor(G.mode === 'title'); render(); hud();
   // draw fewer pixels on slow machines
   if (opt.picture !== 'auto') return; if (raw > .021 && raw < .2) slow++; else slow = Math.max(0, slow - .5); if (slow > 70 && view.dpr > .65) { view.dpr = Math.max(.65, view.dpr * .8); slow = 0; resize(); }
 }
-reset(); G.bot = title; $('load').hidden = true; openMenu('title');
-window.game = { G, T, W, step, render, hud, begin, reset, makeBot, threats, bossThreat, startBoss, nextStage, birds, boss, cam, hero };
+reset(); G.bot = title; $('load').hidden = true; openMenu('title'); setTimeout(snd.prepare, 400);
+window.game = { G, T, W, step, render, hud, begin, reset, makeBot, threats, bossThreat, startBoss, nextStage, runTarget, birds, boss, cam, hero };
 if (!window.__TEST) requestAnimationFrame(loop);

@@ -2,7 +2,7 @@
 import sys; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from test import *
 import numpy as np, base64, cv2
-JS='''async()=>{const A=await import('./js/audio.js');const T=16,c=new OfflineAudioContext(2,T*32000,32000);A.start(c);const t0=performance.now();
+JS='''async()=>{const A=await import('./js/audio.js');const T=16,c=new OfflineAudioContext(2,T*32000,32000);await A.start(c);const t0=performance.now();
  const base={speed:.4,up:0,load:.3,slip:1,steer:0,air:false,height:0,fall:0,tube:false,offline:true};
  for(let i=1;i<T*10;i++){const t=i/10;c.suspend(t).then(()=>{const a={...base};if(t>3&&t<4.5){a.slip=14;a.steer=-1;a.up=1}if(t>=4.5&&t<8.5){a.air=true;a.height=80*Math.sin((t-4.5)/4*Math.PI);a.fall=45-(t-4.5)*24}if(t>10&&t<13){a.tube=true;a.speed=.9}A.ambience(a);
   if(i===45)A.fx.launch(.8);if(i===85)A.fx.land(false);if(i===92)A.fx.spray();if(i===135)A.fx.wipe();c.resume()})}

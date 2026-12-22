@@ -140,3 +140,18 @@ function bars(level) {
     pace = 60 / tempo(level) / 4 / (opt.speed / 100); next += 60 / tempo(level) / 4 / (opt.speed / 100); step++;
   }
 }
+
+// ---------- the wardrobe: a koto, a far flute, a kettle ----------
+const YO = [0, 2, 5, 7, 9], yo = n => 130.81 * 2 ** ((YO[((n % 5) + 5) % 5] + 12 * Math.floor(n / 5)) / 12); // the bright pentatonic, no dark half steps
+const KOTO = [[7, 9, 10, null, 8, null, 7, null], [5, null, 7, 8, null, 10, 9, null], [12, null, 10, 9, null, 7, null, null], [8, 7, 5, null, 3, null, 5, null], [10, null, 12, 13, null, 12, 10, null], [9, 8, 7, null, 5, null, null, null]], LOW = [0, 3, 2, -1, 3, 0], BEAT = .86;
+let tN = 0, tS = 0, teaBus = null, kettle = null;
+function koto(t, f, v, d = 3.2) { for (const [k, a, q] of [[1, 1, 1], [2, .32, .55], [3.01, .12, .3]]) { const o = ac.createOscillator(), g = ac.createGain(); o.type = k === 1 ? 'triangle' : 'sine'; o.frequency.setValueAtTime(f * k * 1.006, t); o.frequency.exponentialRampToValueAtTime(f * k, t + .06); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v * a, t + .005); g.gain.exponentialRampToValueAtTime(.0001, t + d * q); o.connect(g); g.connect(teaBus); o.start(t); o.stop(t + d * q + .05); } }
+function flute(t, f, d, v) { const o = ac.createOscillator(), g = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain(), n = ac.createBufferSource(), F = ac.createBiquadFilter(), ng = ac.createGain(); o.frequency.setValueAtTime(f * .965, t); o.frequency.exponentialRampToValueAtTime(f, t + .3); l.frequency.value = 4.6; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * .008, t + d * .6); l.connect(lg); lg.connect(o.frequency); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .5); g.gain.setValueAtTime(v, t + d - .9); g.gain.linearRampToValueAtTime(0, t + d); o.connect(g); g.connect(teaBus); n.buffer = noise; n.loop = true; F.type = 'bandpass'; F.frequency.value = f * 2; F.Q.value = 5; ng.gain.value = .12; n.connect(F); F.connect(ng); ng.connect(g); for (const x of [o, l, n]) { x.start(t); x.stop(t + d + .1); } }
+export function tea() {
+  if (!ac || ac.state !== 'running') return; const t = ac.currentTime;
+  if (!teaBus) { teaBus = ac.createGain(); teaBus.gain.value = 0; teaBus.connect(tune); const wet = ac.createGain(); wet.gain.value = .8; teaBus.connect(wet); wet.connect(room); }
+  if (!kettle) { const s = ac.createBufferSource(), F = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; s.loop = true; F.type = 'bandpass'; F.frequency.value = 420; F.Q.value = .8; g.gain.value = 0; g.gain.setTargetAtTime(.028, t, 1.5); s.connect(F); F.connect(g); g.connect(sfx); s.start(); kettle = { s, g }; tN = t + .5; tS = 0; }
+  teaBus.gain.setTargetAtTime(1.5, t, .4); if (live) for (const k in live) live[k].g.setTargetAtTime(k === 'roarL' ? .035 : 0, t, .5); tubeSend.gain.setTargetAtTime(0, t, .3); nextCrash = t + 2;
+  if (tN < t) tN = t + .1; while (tN < t + .25) { const bar = Math.floor(tS / 8) % KOTO.length, i = tS % 8, n = KOTO[bar][i]; if (n !== null) { koto(tN + rand(0, .025), yo(n), .15 * rand(.75, 1)); if (i === 0) koto(tN + .05, yo(n + 2), .06); } if (i === 0) koto(tN, yo(LOW[bar]) / 1, .13, 4.5); if (i === 4 && bar % 2) koto(tN, yo(LOW[bar] + 2), .08, 4); if (tS % 32 === 18) flute(tN, yo(bar % 2 ? 10 : 12), 4.6, .05); if (Math.random() < .05) koto(tN + BEAT / 2, yo(17 + Math.floor(rand(0, 4))), .035, 2.5); tN += BEAT; tS++; }
+}
+export function leaveTea() { if (!ac || !kettle) return; const t = ac.currentTime; teaBus.gain.cancelScheduledValues(t); teaBus.gain.setTargetAtTime(0, t, .25); kettle.g.gain.setTargetAtTime(0, t, .2); kettle.s.stop(t + 1.2); kettle = null; }

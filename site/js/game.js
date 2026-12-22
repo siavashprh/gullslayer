@@ -9,7 +9,7 @@ import { swordStep, moveBirds, threats, spawn } from './combat.js';
 import { beatStep, beatLock, phraseStep, beat, noteRings, nextNote } from './rhythm.js';
 import { bossStep, bandUniform, startBoss, bossThreat } from './boss.js';
 import { stageStep, moveProps, nextStage, bank, clearProps, runTarget, takeBoon } from './rules.js';
-import { camStep, camReset, camDress } from './camera.js';
+import { camStep, camReset } from './camera.js';
 import { hud, hudReset, menu, results, ui, today, progress } from './hud.js';
 import { openMenu, closeMenu, onAction, menuPad, padIdle, syncSettings, dressing } from './menu.js';
 import { opt, saveOpt, LEVEL } from './settings.js';
@@ -17,6 +17,7 @@ import { makeBot } from './bot.js';
 import { inkStep } from './ink.js';
 import { takoStep, clearTako, startTako, takoThreats } from './tako.js';
 import { attach, debrisStep, clearDebris } from './destruct.js';
+import { roomScene, roomStep, enterRoom } from './room.js';
 import { albumStep, albumClear } from './album.js';
 import * as snd from './audio.js';
 
@@ -51,7 +52,7 @@ export function step(real) {
   const climb = S.mode === 'air' || S.phi > .8 && S.vs > 0; S.open = damp(S.open, climb ? 1 : 0, climb ? 6 : 1.3, dt); W.cur.open = S.open; syncWaves(); bandUniform(); U.uPz.value = S.z; U.uT.value = S.time;
   if (S.final === 'up') U.uStars.value = Math.min(1, U.uStars.value + dt * .4);
   if (S.stage === 1 || S.stage === 3 && !S.final) { S.boltT -= dt; if (S.boltT < 0) { S.boltT = rnd(4, 9); U.uBolt.value = 1; U.uSeed.value = Math.random(); } } U.uBolt.value = Math.max(0, U.uBolt.value - real * 2.6);
-  if (dressing()) camDress(real); else camStep(real, dt);
+  camStep(real, dt);
   const fast = clamp((speed(S) - 45) / 45, 0, 1), p = post.uniforms, calm = !opt.flash; p.uSpeed.value = calm ? 0 : damp(p.uSpeed.value, S.mode === 'wave' ? fast * (view.small ? .4 : .9) : S.vy < -30 ? .6 : 0, 6, real);
   S.flash = Math.max(0, S.flash - real * 2.2); p.uFlash.value = calm || S.key > .15 ? 0 : S.flash; S.key = Math.max(0, S.key - real * 9); S.split = Math.max(0, S.split - real * 1.9); p.uSplit.value = calm ? 0 : S.split; p.uKey.value = calm || S.key < .15 ? 0 : 1; snd.ambience({ speed: fast + .15, up: clamp(S.phi, 0, 1), load: S.load, slip: Math.abs(S.slip), steer: S.steer, air: S.mode === 'air', height: Math.max(0, S.pos.y - heightAt(S.z)), fall: S.vy, tube: S.inTube, quiet: G.mode !== 'play' }); if (G.mode === 'play') snd.music(STAGES[S.stage].mus);
 
@@ -83,13 +84,17 @@ addEventListener('resize', () => { if (G.mode === 'paused') render(); });
 // ---------- frame loop ----------
 let last = performance.now(), slow = 0;
 let fN = 0, fT = 0; const fps = raw => { $('fps').hidden = !opt.fps; fN++; fT += raw; if (fT > .5) { $('fps').textContent = Math.round(fN / fT) + ' fps'; fN = fT = 0; } };
+// the wardrobe is its own quiet place: nothing of the game runs behind it
+let inRoom = false;
+function tea(dt) { if (!inRoom) { inRoom = true; reset(); enterRoom(); snd.start(); } roomStep(dt); snd.tea(); frameFor(true, true); if (!window.__NODRAW) render(roomScene); hud(); }
 function loop(now) {
   requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; if (G.mode !== 'play') menuPad(); if (G.mode === 'paused' || document.hidden) return;
-  fps(raw); const dt = clamp(raw, .001, .05) * (G.mode === 'play' ? opt.speed / 100 : 1), n = Math.ceil(dt / .0125), mode = G.mode; if (mode === 'play') beatLock(raw, dt); for (let i = 0; i < n && G.mode === mode; i++) step(dt / n);
+  fps(raw); if (dressing()) return tea(clamp(raw, .001, .05)); if (inRoom) { inRoom = false; snd.leaveTea(); reset(); }
+  const dt = clamp(raw, .001, .05) * (G.mode === 'play' ? opt.speed / 100 : 1), n = Math.ceil(dt / .0125), mode = G.mode; if (mode === 'play') beatLock(raw, dt); for (let i = 0; i < n && G.mode === mode; i++) step(dt / n);
   if (G.mode !== 'play' && (G.S.stage > 1 || G.S.over) && !G.S.final) reset(); frameFor(G.mode === 'title'); if (!window.__NODRAW) { render(); albumStep($('c')); } hud();
   // draw fewer pixels on slow machines
   if (opt.picture !== 'auto') return; if (raw > .021 && raw < .2) slow++; else slow = Math.max(0, slow - .5); if (slow > 70 && view.dpr > .65) { view.dpr = Math.max(.65, view.dpr * .8); slow = 0; resize(); }
 }
 reset(); G.bot = title; $('load').hidden = true; openMenu('title'); setTimeout(snd.prepare, 400);
-window.game = { albumStep, album: () => import('./album.js'), progress, setDaily: v => daily = v, startTako, takoThreats, pal: i => palette(STAGES[i], 1), rings: noteRings, G, T, W, step, render, hud, begin, reset, makeBot, threats, bossThreat, startBoss, nextStage, runTarget, beat, beatNow: snd.beatNow, whale, birds, boss, cam, hero };
+window.game = { tea, albumStep, album: () => import('./album.js'), progress, setDaily: v => daily = v, startTako, takoThreats, pal: i => palette(STAGES[i], 1), rings: noteRings, G, T, W, step, render, hud, begin, reset, makeBot, threats, bossThreat, startBoss, nextStage, runTarget, beat, beatNow: snd.beatNow, whale, birds, boss, cam, hero };
 if (!window.__TEST) requestAnimationFrame(loop);

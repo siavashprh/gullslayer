@@ -74,4 +74,4 @@ export function takoStep(dt) {
     else if (a.st === 'sink') { shape(a, .1, .2, -a.t * 16); if (a.t > .7) { a.st = 'gone'; a.m.visible = false; K.next = Math.min(K.next, .8); } }
   }
 }
-function slam(a) { const S = G.S, r = settle(a.from, true); a.st = r === 'hit' ? 'sink' : 'down'; a.t = 0; S.shake = Math.max(S.shake, .7); fx.slam(); const p = armSpot(a); parts.burst(p, 20, 26, 1.5, .8, 0, V(0, 14, -S.fz * 1.15)); if (r === 'deflect') { a.phi = S.phi; fill(.02); } }
+function slam(a) { const S = G.S, r = settle(a.from, true, a.t - a.hit); if (r === 'wait') return; a.st = r === 'hit' ? 'sink' : 'down'; a.t = 0; S.shake = Math.max(S.shake, .7); fx.slam(); const p = armSpot(a); parts.burst(p, 20, 26, 1.5, .8, 0, V(0, 14, -S.fz * 1.15)); if (r === 'deflect') { a.phi = S.phi; fill(.02); } }

@@ -9,11 +9,11 @@ import { left, beat } from './rhythm.js';
 import { takoThreats, takoOpen, takoBusy } from './tako.js';
 import { bossThreat } from './boss.js';
 import { canTransfer, runTarget } from './rules.js';
-let t = 0, n = 0;
+let t = 0, n = 0, pe = 0;
 export const makeBot = (skill, slip = .12, sd = .045) => () => {
   const { S, I } = G; I.x = I.y = 0; I.jump = false; n++;
   if (S.sp) { if (n % 7 === 0) G.slashQ = .05; return; } if (skill && S.ink >= 1 && (S.ph || S.B)) G.inkQ = .1;
-  if (skill) for (const h of [...threats(), bossThreat(), ...takoThreats()].filter(Boolean)) if (h.left < .11 && S.parryAge > .5) { G.parryQ = Math.random() < slip ? 0 : .1; if (!G.parryQ) S.parryAge = 0; }
+  if (skill) for (const h of [...threats(), bossThreat(), ...takoThreats()].filter(Boolean)) if (h.left < pe && S.parryAge > .5) { pe = .02 + (Math.random() + Math.random() + Math.random() - 1.5) * sd * 2 - .02; G.parryQ = Math.random() < slip ? 0 : .1; if (!G.parryQ) S.parryAge = 0; }
   if (S.mode === 'wave') {
     t += S.dt; const up = t > (skill ? 3.2 : 1.5); let goal = up ? 1.3 : 0;
     if (skill) { if (S.band.on) goal = S.band.x > .6 ? S.band.x - .8 : S.band.x + .8; for (const b of boats) if (b.on && S.z - b.z > 0 && S.z - b.z < 20 && Math.abs(b.phi - S.phi) < .25) G.slashQ = .1; for (const b of boats) if (b.on && n % 7 > 4 && S.z - b.z > 0 && S.z - b.z < 48 && Math.abs(b.phi - S.phi) < .35) goal = b.phi + (b.phi > .4 ? -.6 : .6); if (S.target && n % 8 === 0) G.slashQ = .1; }

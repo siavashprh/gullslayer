@@ -63,7 +63,7 @@ export function phraseStep() {
   const S = G.S, p = S.ph; if (!p) return; if (S.mode !== 'air' || S.final === 'up') return endPhrase();
   if (p.hold) holdStep(p); if (!S.ph) return;
   for (const n of [...p.notes]) if (n.boss && !bossOpen() || !n.boss && n.b.st !== 'note') { p.notes.splice(p.notes.indexOf(n), 1); }
-  while (p.notes[0] && left(p.notes[0]) < -windows().clip) missed(p.notes.shift()); if (!S.ph) return;
+  while (p.notes[0] && left(p.notes[0]) < -(p.notes[0].red ? Math.min(.21, windows().clip * 1.3) : windows().clip)) missed(p.notes.shift()); if (!S.ph) return;
   if (p.hold) return; if (S.arm > 0) { if (p.next < beat.pos + .3 / beat.spb) p.next = Math.ceil(beat.pos + .45 / beat.spb); feed(); } else if (!p.notes.length) return endPhrase();
   // stop calling once the water is too close to answer
   const n = p.notes[0]; if (n) { const t = Math.max(0, left(n)), y = S.y + S.vy * t - T.airG * t * t / 2, x = S.transfer ? W.left : W.cur; if (y < (S.transfer ? x.b * .6 : surfaceY(S.x, S.z)) + 9 && S.vy < 4) endPhrase(); }
@@ -72,10 +72,10 @@ export function phraseStep() {
 // ---------- judging ----------
 // kind is 'cut' or 'parry'. Returns false if there was nothing to answer.
 export function judge(kind, dir) {
-  const S = G.S, p = S.ph, n = p?.notes[0]; if (p?.hold) return true; if (!n) return false; const w = windows(), err = -left(n) - opt.offset / 1000, a = Math.abs(err);
+  const S = G.S, p = S.ph, n = p?.notes[0]; if (p?.hold) return true; if (!n) return false; const w = windows(), err = -left(n) - opt.offset / 1000, a = Math.abs(err); if (n.red) { w.perfect *= 1.35; w.good *= 1.4; w.clip = Math.min(.21, w.clip * 1.3); }
   if (err < -w.clip) { if (left(n) > beat.spb * 1.4) return false; early(); return true; }
   if (a > w.clip) return false; p.notes.shift(); S.stats.notes++; const q = a <= w.perfect ? 2 : a <= w.good ? 1 : 0;
-  if (n.red !== (kind === 'parry')) { if (n.red) { fx.clang(); ui.judge('Deflect the red ones', 'bad'); stumble(n, true); } else missed(n); return true; }
+  if (n.red !== (kind === 'parry')) { if (n.red) { fx.clang(); ui.judge('Deflect the red ones', 'bad'); stumble(n, true, true); } else missed(n); return true; }
   if (n.hold) { p.hold = Object.assign(n, { q, end: n.beat + n.hold }); hero.play('thrust', 0, .2); fx.hit(S.chain, q); ui.judge('Hold', 'good'); burst(strikeAt(n), 1, false); return true; }
   const wrong = n.dir && kind === 'cut' && dir !== n.dir; answer(n, dir, wrong ? 0 : q, wrong ? (n.boss ? 'Blocked' : 'Wrong cut') : ['Clipped', 'Good', 'Perfect'][q], q || wrong ? '' : err < 0 ? 'early' : 'late'); return true;
 }
@@ -92,13 +92,14 @@ function letGo(p, cancel, togo = 0, late) {
 }
 function early() { const S = G.S; S.cool = .27; S.flow = 0; S.ph.miss++; S.arm = Math.max(.01, S.arm - .5); ui.judge('Too early', 'bad'); fx.dull(); }
 function missed(n) { ui.judge('Missed', 'bad'); fx.dull(); stumble(n, n.red); }
-function stumble(n, hit) { const S = G.S; S.flow = 0; if (S.ph) S.ph.miss++; release(n); S.arm = Math.max(0, S.arm - 1); if (hit) { hurt(); endPhrase(); } }
+function stumble(n, hit, slashed) { const S = G.S; S.flow = 0; if (S.ph) S.ph.miss++; release(n); S.arm = Math.max(0, S.arm - 1); if (hit) { if (S.tide < 2 && S.ph && !S.ph.let && !slashed && S.ph.miss < 3) { S.ph.let = true; S.vy = Math.max(S.vy, 9); S.shake = .7; ui.judge('Clipped you', 'bad'); hero.play('stumble'); return; } hurt(); endPhrase(); } } // the first one in a jump only shakes you, on the first two tides
 
 function answer(n, dir, q, word, note) {
   const S = G.S, p = S.ph, b = n.b, at = b.p.clone(), k = S.chain; p.hits++; if (q === 2) p.perfect++; if (q) S.flow++; else { S.flow = 0; p.miss++; } S.stats.flow = Math.max(S.stats.flow, S.flow); S.stats.perfects += q === 2 ? 1 : 0; S.seen.slash = 1; S.chain++; S.stats.chain = Math.max(S.stats.chain, S.chain);
   burst(strikeAt(n), q, n.red); ui.judge(word + (note ? ', ' + note : ''), ['bad', 'good', 'perfect'][q]); const worth = [.4, 1, 1.8][q] * (1 + Math.min(S.flow, 20) * .05); S.mult = Math.min(12, S.mult + [0, .3, .6][q]); rumble(q === 2 ? 70 : 35, .3 + .3 * q);
   // height: enough to reach the next beat, plus a little less lift each time
-  const gap = p.notes[0] ? left(p.notes[0]) : .55, spent = clamp(Math.round((S.armMax - Math.ceil(S.arm)) / S.armMax * 8), 0, 7); S.arm = Math.max(0, S.arm - [1.8, 1.25, 1][q]); const vy = T.airG * gap / 2 + LIFT[Math.max(0, spent)] + [-6, -1, 1][q]; S.vy = Math.max(vy, Math.min(S.vy, 30 - spent * 4));
+  const gap = Math.min(1.6, p.notes[0] ? left(p.notes[0]) : .55), // never plan a leap further than this
+     spent = clamp(Math.round((S.armMax - Math.ceil(S.arm)) / S.armMax * 8), 0, 7); S.arm = Math.max(0, S.arm - [1.8, 1.25, 1][q]); const vy = T.airG * gap / 2 + LIFT[Math.max(0, spent)] + [-6, -1, 1][q]; S.vy = Math.max(vy, Math.min(S.vy, 30 - spent * 4));
   fill([0, .02, .042][q] + (n.red && q ? .015 : 0)); S.kick = (n.boss ? 1 : Math.sign(n.at.x)) * [.4, .8, 1.3][q]; if (q && S.flow % 10 === 0) { S.key = 1; fx.roll(); pop('Flow ' + S.flow, 1); }
   S.stop = [.015, .03, .055][q]; S.ts = Math.min(S.ts, [1, .9, .78][q]); S.shake = Math.max(S.shake, [.1, .22, .38][q]); S.punch = .16; if (q === 2) { S.flash = Math.max(S.flash, .1); fx.perfect(S.flow); }
   if (n.red) {

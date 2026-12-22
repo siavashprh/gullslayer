@@ -194,6 +194,11 @@ export class Surfer {
     const sh = chest.clone().add(V(.02, .02, .24)), reach = hr.clone().sub(sh); if (reach.length() > .93) hr.copy(sh).addScaledVector(reach.normalize(), .93);
     this.sword.position.copy(hr); this.sword.quaternion.setFromUnitVectors(UP, sw.normalize());
   }
+  // seated, facing +x, both hands on a cup
+  sit(hip, chest, head, hr, hl) {
+    setBone(this.torso, hip, chest); setBone(this.skirt, hip.clone().add(V(0, -.3, 0)), hip.clone().add(V(0, .14, 0))); setBone(this.belt, hip.clone().add(V(0, .1, 0)), hip.clone().add(V(0, .22, 0))); setBone(this.nape, chest.clone().lerp(head, -.12), head); this.head.position.copy(head);
+    ik(this.armR[0], this.armR[1], chest.clone().add(V(.02, .02, .24)), hr, .46, .48, V(-.1, -1, .35)); ik(this.armL[0], this.armL[1], chest.clone().add(V(.02, .02, -.24)), hl, .46, .48, V(-.1, -1, -.35));
+  }
   // rope and trail live in world-aligned space that travels with the surfer
   after(dt, pos) {
     const slashing = this.cutting;

@@ -14,7 +14,7 @@ export const T = {
     [[1, 1, 1, 1], [1, 1, .5, .5], [1.5, .5, 1, 1]]
   ],
   // deflects
-  window: .20, windowMash: .08, tell: .95, dive: .42,
+  window: .23, late: .14, windowMash: .12, tell: .95, dive: .42, // window and late: seconds before and after the beat that still count
   hp: 4, countersPerHeal: 3, rest: [24, 34, 46, 60, 75],
   bossTime: 140, bossGuard: [0, 7, 6, 5], bossPosture: 36
 };

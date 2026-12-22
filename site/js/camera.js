@@ -2,20 +2,13 @@
 // dips when you land, and swings wide in a carve.
 import { G, V, clamp, damp, rnd } from './state.js';
 import { W, heightAt } from './wave.js';
-import { cam, view, boss, birds } from './world.js';
+import { cam, view, boss } from './world.js';
 import { surfaceY, speed } from './physics.js';
 import { opt, CAM } from './settings.js';
 const c = { x: 0, y: 12, vx: 0, vy: 0, back: 16, seenV: 46, up: 0, look: 0, fov: 62, dip: 0, dipV: 0, lx: 0 }, L = V();
 export function camReset() { const S = G.S; Object.assign(c, { x: S.pos.x + 2, y: S.pos.y + 6, vx: 0, vy: 0, back: 16, seenV: 46, up: 0, look: 0, dip: 0, dipV: 0, lx: S.pos.x }); }
 export const camShift = dx => { c.x += dx; c.lx += dx; };
 function spring(k, goal, w, z, dt) { const v = 'v' + k; c[v] += ((goal - c[k]) * w * w - 2 * z * w * c[v]) * dt; c[k] += c[v] * dt; }
-// the wardrobe: a slow walk around the surfer, still riding
-export function camDress(real) {
-  const S = G.S; c.ang = (c.ang ?? 0) + real * .35; const a = -.55 + Math.sin(c.ang) * 1.1, n = S.normal; cam.up.set(n.x * .5, 1, 0).normalize(); cam.position.copy(S.pos).addScaledVector(n, 4.6).add(V(Math.sin(a) * 8 + 1.5, .6, Math.cos(a) * 8)); cam.position.y = Math.max(cam.position.y, surfaceY(clamp(cam.position.x, W.cur.ox - W.cur.a * .95, W.cur.ox + 99), cam.position.z) + 1);
-  L.copy(S.pos).addScaledVector(n, 2.3); cam.lookAt(L);
-  const b = birds[0], r = V().crossVectors(L.clone().sub(cam.position), cam.up).normalize(); b.alive = b.g.visible = true; b.st = 'fly'; b.home ||= { x: 0, y: 0, rz: 30 }; b.p ||= V(); if (b.type !== 'gull') b.set('gull');
-  b.p.copy(L).addScaledVector(r, 3.4).addScaledVector(cam.up, 1.5 + Math.sin(S.time * 2) * .3); b.g.position.copy(b.p); b.g.rotation.set(0, Math.sin(S.time * .7) * .3, 0); b.g.scale.setScalar(.85);
-}
 export function camStep(real, dt) {
   const calm = !opt.shake, S = G.S, air = S.mode === 'air', h = air ? Math.max(0, S.y - heightAt(S.z)) : 0, v = speed(S);
   c.seenV = damp(c.seenV, v, 1.6, dt); const rush = clamp((v - c.seenV) * .16, -3.5, 5);

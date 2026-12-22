@@ -7,6 +7,7 @@ import { G, V, clamp } from './state.js';
 import { heightAt, W, surf } from './wave.js';
 import { hero, birds, cam, view } from './world.js';
 import { canTransfer } from './rules.js';
+import { dressGuest, bump } from './room.js';
 import { VIEWS, albumBind, albumCount, albumHTML, printSheet, printOf } from './album.js';
 import { threats } from './combat.js';
 import { bossThreat } from './boss.js';
@@ -77,10 +78,10 @@ save.look = { coat: 0, hat: 0, board: 0, blade: 0, flock: 0, ...save.look, sash:
 const keep = () => { try { localStorage.setItem('gullslayer.v2', JSON.stringify(save)); } catch { } };
 const open = () => GOALS.map((g, i) => i).filter(i => !save.done.includes(i)).slice(0, 3);
 const WARDROBE = { ...LOOKS, sash: SASHES.map(([n, c, need]) => [n, c, need]) }, trying = { ...save.look };
-function wear(l) { hero.setLook({ coat: LOOKS.coat[l.coat][1], hat: LOOKS.hat[l.hat][1], board: LOOKS.board[l.board][1], blade: LOOKS.blade[l.blade][1] }); hero.sashC.set(SASHES[l.sash][1]); const f = LOOKS.flock[l.flock][1]; if (Bird.flock !== f) { Bird.flock = f; for (const b of birds) b.set(b.type); } }
+function wear(l) { hero.setLook({ coat: LOOKS.coat[l.coat][1], hat: LOOKS.hat[l.hat][1], board: LOOKS.board[l.board][1], blade: LOOKS.blade[l.blade][1] }); hero.sashC.set(SASHES[l.sash][1]); dressGuest({ coat: LOOKS.coat[l.coat][1], hat: LOOKS.hat[l.hat][1], board: LOOKS.board[l.board][1], blade: LOOKS.blade[l.blade][1] }, SASHES[l.sash][1]); const f = LOOKS.flock[l.flock][1]; if (Bird.flock !== f) { Bird.flock = f; for (const b of birds) b.set(b.type); dressGuest({ coat: LOOKS.coat[l.coat][1], hat: LOOKS.hat[l.hat][1], board: LOOKS.board[l.board][1], blade: LOOKS.blade[l.blade][1] }, SASHES[l.sash][1]); } }
 const steps = [...document.querySelectorAll('.step[data-k]')];
 function dress() { for (const b of steps) { const [name, , need] = WARDROBE[b.dataset.k][trying[b.dataset.k]], locked = need > save.done.length; b.querySelector('b').textContent = name; b.querySelector('small').textContent = locked ? 'Opens at ' + need + ' goals' : ''; b.classList.toggle('locked', locked); } wear(trying); }
-export function stepLook(k, d) { const l = WARDROBE[k]; trying[k] = (trying[k] + d + l.length) % l.length; if (l[trying[k]][2] <= save.done.length) { save.look[k] = trying[k]; if (k === 'sash') save.sash = trying[k]; keep(); } dress(); if (k === 'blade') hero.play('flourish'); else if (k === 'hat') hero.play('salute'); }
+export function stepLook(k, d) { const l = WARDROBE[k]; trying[k] = (trying[k] + d + l.length) % l.length; if (l[trying[k]][2] <= save.done.length) { save.look[k] = trying[k]; if (k === 'sash') save.sash = trying[k]; keep(); } dress(); bump(k); }
 for (const b of steps) b.onclick = e => stepLook(b.dataset.k, e.target.closest('[data-d]')?.dataset.d === '-1' ? -1 : 1);
 export function undress() { Object.assign(trying, save.look); dress(); } // locked pieces can be tried on, not worn out
 export function menu() {

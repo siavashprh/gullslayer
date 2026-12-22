@@ -249,7 +249,8 @@ export function makeClaws(uniforms) {
   return m;
 }
 
-export function makeSky() {
+// zoom above 1 sets Fuji further off, straight ahead
+export function makeSky(zoom = 0) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), new THREE.ShaderMaterial({
     uniforms: U, side: THREE.BackSide, depthWrite: false, depthTest: false,
     vertexShader: `varying vec3 vR;void main(){vR=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position*100.,1.);gl_Position=p.xyww;}`,
@@ -273,7 +274,7 @@ export function makeSky() {
       vec2 q=vec2(u*.5,(el-(base-bulge*.25))*3.2);float r=length(q),an=atan(q.y,q.x);float sp=abs(fract(r*5.5-an/6.2832-uT*.05)-.5);if(d<-.004)col=mix(col,uInk,step(sp,.05)*step(r,.30)*a*.5);}}
     float ridge(float az,float k){return .5*vn(vec2(az*3.1+k*7.,k))+.3*vn(vec2(az*7.3,k+4.))+.2*vn(vec2(az*17.,k+8.));}
     void main(){
-      vec3 d=normalize(vR);float az=atan(d.x,-d.z),el=asin(d.y);
+      vec3 d=normalize(vR);float az=atan(d.x,-d.z),el=asin(d.y);${zoom ? `az=az*${zoom.toFixed(2)}+${FUJI.az.toFixed(3)};el*=${zoom.toFixed(2)};` : ''}
       // bokashi: hand-wiped gradation, darkest at the very top
       float g=smoothstep(.12,1.15,el);
       vec3 c=mix(uHaze,uSkyTop,g*g*.9+.1*g);

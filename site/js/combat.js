@@ -14,7 +14,9 @@ import { burst } from './marks.js';
 export const live = b => b.alive && b.st !== 'fall';
 
 // how long a deflect stays live; more forgiving until the player has landed three
-export const deflectWindow = S => (T.window + (S.stats.deflects < 3 ? .06 : 0)) * S.perk.window * DEFLECT[opt.deflect];
+const ease = S => (S.stats.deflects < 5 ? 1.25 : 1) * S.perk.window * S.tight * DEFLECT[opt.deflect];
+export const deflectWindow = S => T.window * ease(S);
+const grace = S => T.late * ease(S) + Math.max(0, opt.offset / 1000);
 
 // ---------- the sword ----------
 export function swordStep(real, dt) {
@@ -22,7 +24,7 @@ export function swordStep(real, dt) {
   if (S.sp) return;
   if (G.parryQ > 0 && S.ph) { G.parryQ = 0; if (S.cool <= 0 && !judge('parry')) { hero.play('parry'); fx.guard(); S.cool = .13; } }
   if (G.parryQ > 0 && S.parryCool <= 0 && S.mode !== 'wipe' && S.stum <= 0) { // tapping again and again shrinks the window
-    G.parryQ = 0; S.parryT = S.parryAge < .5 ? T.windowMash : deflectWindow(S); S.parryAge = 0; S.parryCool = .13; hero.play('parry'); fx.guard();
+    G.parryQ = 0; S.parryT = S.parryAge < .35 ? T.windowMash : deflectWindow(S); S.parryAge = 0; S.parryCool = .13; hero.play('parry'); fx.guard();
   }
   G.parryQ -= real;
   if (G.slashQ > 0 && S.ph) { G.slashQ = 0; if (S.cool <= 0) { const dir = aim(I); fx.slash(); if (!judge('cut', dir)) { hero.play(dir); S.cool = .16; } else if (S.cool <= 0) S.cool = .07; } }
@@ -46,15 +48,15 @@ export function kill(b, dir, quiet, pitch = 0, q = 1) {
 }
 
 // ---------- deflects ----------
-// Settles one incoming hit. Returns 'deflect', 'miss' or 'hit'.
-export function settle(from, big) {
+// Settles one incoming hit, late seconds after its beat. Returns 'deflect', 'miss', 'hit', or 'wait' while a late press can still save it.
+export function settle(from, big, late = 9) {
   const S = G.S, moved = S.mode === 'wave' && Math.abs(S.phi - from) * arcLen(S.phi, S.z) > (big ? 11 : 7.5);
   if (S.parryT > 0) {
     burst(S.pos.clone().add(V(0, 5, -2)), 2, true); S.parryT = 0; S.parryAge = 9; S.stats.deflects++; S.seen.parry = 1; S.stop = .075; S.ts = .45; S.shake = Math.max(S.shake, .45); fx.parry(big); hero.play('deflect');
     const p = S.pos.clone().add(V(0, 3.2, -2.5)); parts.burst(p, 22, 30, .8, .4, 4, V(0, 3, -S.fz)); parts.burst(p, 8, 18, .9, .35, 0, V(0, 3, -S.fz)); points(160, 'Deflect', ''); if (S.mode === 'air') { S.vy = Math.max(S.vy, 7); S.arm = Math.min(S.armMax, S.arm + 1); } else grit(1); return 'deflect';
   }
   if (moved || S.safe > 0) { if (moved) points(120, 'Slipped it', 'slip'); return 'miss'; }
-  hurt(); return 'hit';
+  if (late < grace(S)) return 'wait'; hurt(); return 'hit';
 }
 
 // ---------- gulls ----------
@@ -85,7 +87,7 @@ export function moveBirds(dt) {
       if (b.t > b.dur) { b.st = 'dive'; b.t = 0; b.from = p.clone().sub(V(0, 0, S.z)); b.phi0 = S.phi; fx.swoop(); }
     } else if (b.st === 'dive') {
       const k = Math.min(1, b.t / T.dive), e = k * k; p.set(b.from.x + (S.pos.x - b.from.x) * e, b.from.y + (S.pos.y + 2.4 - b.from.y) * e + Math.sin(k * Math.PI) * 2, S.z + b.from.z * (1 - e) - 2 * e); fold = 1; amp = .06;
-      if (k >= 1) { const r = settle(b.phi0); if (r === 'deflect') { b.st = 'stun'; b.t = 0; } else { b.st = 'fly'; b.home = { x: S.pos.x + b.side * 20, y: S.pos.y + 30, rz: 55 }; } }
+      if (k >= 1) { const r = settle(b.phi0, false, b.t - T.dive); if (r === 'wait') { /* hangs at the blade for a breath */ } else if (r === 'deflect') { b.st = 'stun'; b.t = 0; } else { b.st = 'fly'; b.home = { x: S.pos.x + b.side * 20, y: S.pos.y + 30, rz: 55 }; } }
     } else if (b.st === 'stun') { const k = 1 - Math.exp(-7 * dt); p.z -= S.fz * dt; p.x += (S.pos.x + b.side * 1.5 - p.x) * k; p.y += (S.pos.y + 4.5 - p.y) * k; p.z += (S.z - 12 - p.z) * k; rear = .8; rate = 26; amp = .25; if (b.t > 2.3) { b.st = 'fly'; b.home = { x: S.pos.x, y: S.pos.y + 25, rz: 50 }; } }
     b.pose(dt, fold, rear); b.flap(S.time, rate, amp, b.st === 'fly'); b.watch(dt, S.mode === 'wipe' ? null : S.pos); b.g.rotation.set(b.st === 'dive' ? -.75 : clamp((p.y - oy) / (dt || 1) * .02, -.5, .5), b.st === 'dive' || b.st === 'tell' || b.st === 'note' ? Math.PI : 0, b.st === 'stun' ? Math.sin(S.time * 17) * .5 : clamp(-(p.x - ox) / (dt || 1) * .05, -.9, .9)); b.g.position.copy(p);
   });

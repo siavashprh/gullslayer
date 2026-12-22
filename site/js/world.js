@@ -21,7 +21,7 @@ const detail = () => { const d = devicePixelRatio || 1; return opt.picture === '
 export const view = { w: 1, h: 1, dpr: detail() };
 export const setDetail = () => { view.dpr = detail(); resize(); };
 // slide the picture out from under the menu strip
-export function frameFor(menu) { const s = menu && view.w > 800 ? 200 : 0; if (s === view.shift) return; view.shift = s; if (s) cam.setViewOffset(view.w, view.h, -s, 0, view.w, view.h); else cam.clearViewOffset(); }
+export function frameFor(menu, room) { const s = menu && view.w > (room ? 640 : 800) ? Math.min(200, view.w * .24) : 0, y = room && view.w <= 640 ? Math.round(view.h * .24) : 0; if (s + y * 1e4 === view.shift) return; view.shift = s + y * 1e4; if (s || y) cam.setViewOffset(view.w, view.h, -s, y, view.w, view.h); else cam.clearViewOffset(); }
 scene.add(makeSky(), makeSea());
 const slots = {};
 for (const k of ['cur', 'left', 'right']) { const u = slotUniforms(); u.uOcean.value = k === 'cur' ? 7 : 2.1; const m = makeWave(u, k === 'cur' ? 300 : 150), c = makeClaws(u); scene.add(m, c); slots[k] = { u, m, c }; }
@@ -64,5 +64,5 @@ export function resize() {
   rt = new THREE.WebGLRenderTarget(w, h, { samples: window.__TEST ? 0 : 4, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) });
   const p = post.uniforms; p.tC.value = rt.texture; p.tD.value = rt.depthTexture; p.uPx.value.set(1 / w, 1 / h); p.uK.value = Math.max(1, h / 900); cam.aspect = view.w / view.h; view.shift = null; cam.updateProjectionMatrix();
 }
-export function render() { R.setRenderTarget(rt); R.clear(); R.render(scene, cam); R.setRenderTarget(null); R.render(post.scene, post.cam); }
+export function render(what = scene) { R.setRenderTarget(rt); R.clear(); R.render(what, cam); R.setRenderTarget(null); R.render(post.scene, post.cam); }
 addEventListener('resize', resize); resize();

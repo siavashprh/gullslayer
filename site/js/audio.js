@@ -24,6 +24,13 @@ function pluck(t, f, v, d = .9) { const o = ac.createOscillator(), o2 = ac.creat
 export const fx = new Proxy({
   slash() { hiss(ac.currentTime, 'bandpass', 5200, 900, .5, .16, 1.4); },
   hit(n) { n = Math.min(n, 9); const t = ac.currentTime; hiss(t, 'highpass', 2500, 5000, .4, .1); drum(t, 120, .5, .16); pluck(t, note(5 + n), .32); if (n > 2) pluck(t + .03, note(8 + n), .15); },
+  spray() { hiss(ac.currentTime, 'highpass', 1800, 900, .35, .35); },
+  guard() { hiss(ac.currentTime, 'bandpass', 2600, 3800, .16, .07, 3); },
+  tell() { const t = ac.currentTime; pluck(t, 1174, .2, .35); pluck(t + .09, 1244, .2, .5); },
+  swoop() { hiss(ac.currentTime, 'bandpass', 700, 3200, .35, .4, 2); },
+  parry(big) { const t = ac.currentTime; for (const [f, v, d] of [[2210, .16, .9], [3340, .13, .7], [5120, .08, .5], [1105, .1, .4]]) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(f * 1.02, t); o.frequency.exponentialRampToValueAtTime(f, t + .04); env(g, t, .001, v, d); o.connect(g); g.connect(master); o.start(t); o.stop(t + d + .1); } hiss(t, 'highpass', 5000, 7500, .5, .06); drum(t, big ? 70 : 140, .6, .2); },
+  hurt() { const t = ac.currentTime; drum(t, 75, 1, .3); hiss(t, 'lowpass', 1400, 200, .6, .25); pluck(t, note(1), .3, .6); },
+  breakPosture() { const t = ac.currentTime; drum(t, 46, 1, .9); for (let i = 0; i < 4; i++) pluck(t + i * .05, note(12 - i * 2), .22, .8); hiss(t, 'highpass', 3000, 6000, .4, .3); },
   clang() { const t = ac.currentTime; for (const f of [1870, 2610, 3990]) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; env(g, t, .002, .11, .5); o.connect(g); g.connect(master); o.start(t); o.stop(t + .6); } },
   boom() { const t = ac.currentTime; drum(t, 42, 1, .9); hiss(t, 'lowpass', 3000, 120, .8, .7); },
   launch(p) { const t = ac.currentTime; hiss(t, 'bandpass', 400, 2600, .4 + p * .3, .6, .7); drum(t, 65, .8, .5); },

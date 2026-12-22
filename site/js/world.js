@@ -1,0 +1,52 @@
+// Renderer, scene, and everything placed in it.
+import * as THREE from 'three';
+import { STAGES, SPACE } from './config.js';
+import { W, U, makeWaveData, slotUniforms, makeWave, makeClaws, makeSea, makeSky, makePost } from './wave.js';
+import { Surfer, Bird, Strokes, Particles, Wake, makeTorii, makeBoat } from './actors.js';
+
+const PAL = { uDeep: 'deep', uMid: 'mid', uPale: 'pale', uFoam: 'foam', uHaze: 'haze', uSkyTop: 'top', uCloud: 'cloud', uFuji: 'fuji', uSun: 'sun' };
+THREE.ColorManagement.enabled = false;
+for (const s of [...STAGES, SPACE]) for (const k of Object.values(PAL)) s[k] = new THREE.Color(s[k]);
+
+let R;
+try { R = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: false, powerPreference: 'high-performance' }); }
+catch (e) { document.getElementById('nogl').hidden = false; document.getElementById('load').hidden = true; throw e; }
+R.outputColorSpace = THREE.LinearSRGBColorSpace; R.autoClear = false;
+
+export const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .5, 3000), post = makePost();
+export const view = { w: 1, h: 1, dpr: Math.min(devicePixelRatio || 1, 1.5) };
+scene.add(makeSky(), makeSea());
+const slots = {};
+for (const k of ['cur', 'left', 'right']) { const u = slotUniforms(); u.uOcean.value = k === 'cur' ? 7 : 2.1; const m = makeWave(u, k === 'cur' ? 300 : 150), c = makeClaws(u); scene.add(m, c); slots[k] = { u, m, c }; }
+export const curUniforms = slots.cur.u;
+
+export const hero = new Surfer(); scene.add(hero.g, hero.sash, hero.trail);
+export const parts = new Particles(scene), strokes = new Strokes(scene), wake = new Wake(scene);
+export const birds = Array.from({ length: 13 }, () => new Bird(scene)), boss = new Bird(scene);
+boss.set('boss'); boss.g.scale.setScalar(8.5);
+export const gates = Array.from({ length: 6 }, () => ({ g: makeTorii(), on: false })), boats = Array.from({ length: 4 }, () => ({ g: makeBoat(), on: false }));
+for (const o of [...gates, ...boats]) { o.g.visible = false; scene.add(o.g); }
+
+export function palette(p, k) { for (const u in PAL) U[u].value.lerp(p[PAL[u]], k); post.uniforms.uRain.value += (p.rain - post.uniforms.uRain.value) * k; }
+
+// ---------- the three waves ----------
+let seed = 0; const cfg = i => STAGES[Math.min(i, STAGES.length - 1)];
+const spacing = (a, b) => a.a * 2.7 + b.a * 2.05;
+export function resetWaves() { seed = Math.random() * 900; W.cur = makeWaveData(cfg(0), seed, 0); W.right = null; raiseNext(1); U.uShift.value = 0; }
+export function raiseNext(stage) { const c = cfg(stage); W.left = makeWaveData(c, seed += 431, 0); W.left.ox = W.cur.ox - spacing(W.cur, W.left); W.left.rise = .3; }
+// The world is re-centred on the wave being ridden. Returns how far everything else must move.
+export function crossOver(stage) { const dx = -W.left.ox; W.right = W.cur; W.right.ox += dx; W.right.open = 0; W.cur = W.left; W.cur.ox = 0; W.cur.rise = 1; raiseNext(stage + 1); U.uShift.value -= dx; return dx; }
+export function syncWaves() {
+  for (const k in slots) { const w = W[k], s = slots[k]; s.m.visible = s.c.visible = !!w; if (!w) continue; const u = s.u; u.uA.value = w.a; u.uB.value = w.b * w.rise; u.uCurl.value = w.curl * w.rise; u.uOpen.value = w.open; u.uOx.value = w.ox; u.uSd.value = w.seed; }
+}
+
+// ---------- drawing ----------
+let rt;
+export function resize() {
+  view.w = innerWidth; view.h = innerHeight; const w = Math.max(2, Math.round(view.w * view.dpr)), h = Math.max(2, Math.round(view.h * view.dpr));
+  R.setPixelRatio(view.dpr); R.setSize(view.w, view.h, false); rt?.depthTexture?.dispose(); rt?.dispose();
+  rt = new THREE.WebGLRenderTarget(w, h, { samples: window.__TEST ? 0 : 4, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) });
+  const p = post.uniforms; p.tC.value = rt.texture; p.tD.value = rt.depthTexture; p.uPx.value.set(1 / w, 1 / h); p.uK.value = Math.max(1, h / 900); cam.aspect = view.w / view.h; cam.updateProjectionMatrix();
+}
+export function render() { R.setRenderTarget(rt); R.clear(); R.render(scene, cam); R.setRenderTarget(null); R.render(post.scene, post.cam); }
+addEventListener('resize', resize); resize();

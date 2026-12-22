@@ -3,38 +3,38 @@
 // phi is the angle up the face: 0 = trough, PI/2 = vertical, more = overhanging lip.
 import * as THREE from 'three';
 
-export const W = { a: 26, b: 24, curl: 0.8, open: 0, pz: 0 };
+// A wave is plain data. Three are alive at once: the one being ridden, the next one
+// rising on the left, and the last one rolling away on the right.
+export const makeWaveData = (cfg, seed, ox) => ({ a: cfg.a, b: cfg.b, curl: cfg.curl, seed, ox, open: 0, rise: 1 });
+export const W = { cur: null, left: null, right: null };
 
 const sst = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
-export const heightAt = z => W.b * (1 + 0.1 * Math.sin(z * 0.013) + 0.06 * Math.sin(z * 0.031 + 1));
-export function curlAt(z) {
+export const heightAt = (z, w = W.cur) => { z += w.seed; return w.b * w.rise * (1 + 0.1 * Math.sin(z * 0.013) + 0.06 * Math.sin(z * 0.031 + 1)); };
+export function curlAt(z, w = W.cur) {
+  z += w.seed;
   const n = Math.sin(z * 0.011 + 1) + Math.sin(z * 0.0173 + 2.3) * 0.8 + Math.sin(z * 0.0047) * 0.7;
-  return sst(0.1, 1.6, n) * W.curl;
+  return sst(0.1, 1.6, n) * w.curl;
 }
-export function surf(phi, z, out) {
-  const b = heightAt(z);
-  if (phi >= 0) return out.set(-W.a * Math.sin(phi), b * (1 - Math.cos(phi)), z);
+export function surf(phi, z, out, w = W.cur) {
+  const b = heightAt(z, w);
+  if (phi >= 0) return out.set(w.ox - w.a * Math.sin(phi), b * (1 - Math.cos(phi)), z);
   const k = Math.max(0, -phi - 0.6);
-  return out.set(-W.a * phi, b * 0.1 * k * k / (1 + 0.25 * k * k), z);
+  return out.set(w.ox - w.a * phi, b * 0.1 * k * k / (1 + 0.25 * k * k), z);
 }
-export const arcLen = (phi, z) => {
-  if (phi < 0) return W.a;
-  const b = heightAt(z);
-  return Math.hypot(W.a * Math.cos(phi), b * Math.sin(phi));
-};
-export const phiOfX = x => x > 0 ? -x / W.a : Math.asin(Math.min(1, -x / W.a));
+export const arcLen = (phi, z, w = W.cur) => phi < 0 ? w.a : Math.hypot(w.a * Math.cos(phi), heightAt(z, w) * Math.sin(phi));
+export const phiOfX = (x, w = W.cur) => { x -= w.ox; return x > 0 ? -x / w.a : Math.asin(Math.min(1, -x / w.a)); };
 // tangent (up the face) and inner normal, in the XY plane
-export function frame(phi, z, tan, nor) {
-  const p = Math.max(0, phi), b = heightAt(z);
-  tan.set(-W.a * Math.cos(p), b * Math.sin(p), 0).normalize();
+export function frame(phi, z, tan, nor, w = W.cur) {
+  const p = Math.max(0, phi), b = heightAt(z, w);
+  tan.set(-w.a * Math.cos(p), b * Math.sin(p), 0).normalize();
   nor.set(tan.y, -tan.x, 0);
 }
 
 export const waveGLSL = /* glsl */`
-uniform float uA,uB,uCurl,uOpen,uPz,uT;
-float hz(float z){return uB*(1.+.1*sin(z*.013)+.06*sin(z*.031+1.));}
+uniform float uA,uB,uCurl,uOpen,uPz,uT,uOx,uSd,uOcean;
+float hz(float z){z+=uSd;return uB*(1.+.1*sin(z*.013)+.06*sin(z*.031+1.));}
 float curlz(float z){
-  float n=sin(z*.011+1.)+sin(z*.0173+2.3)*.8+sin(z*.0047)*.7;
+  float y=z+uSd;float n=sin(y*.011+1.)+sin(y*.0173+2.3)*.8+sin(y*.0047)*.7;
   float c=smoothstep(.1,1.6,n)*uCurl;
   float far=smoothstep(170.,420.,uPz-z);
   c=max(c,far*(.62+.3*sin(z*.02)));
@@ -43,12 +43,12 @@ float curlz(float z){
 }
 float lipz(float z){return 1.72+curlz(z)*1.2+.05*sin(z*.21)+.04*sin(z*.47+uT);}
 vec3 ring(float p,float z,float off){float b=hz(z);
-  return vec3(-(uA+off)*sin(p),b-(b+off)*cos(p),z);}
+  return vec3(uOx-(uA+off)*sin(p),b-(b+off)*cos(p),z);}
 vec3 waveP(float u,float z){
   float b=hz(z);
-  if(u<1.){float k=1.-u;float p=-7.*pow(k,1.6);float q=max(0.,-p-.6);
+  if(u<1.){float k=1.-u;float p=-uOcean*pow(k,1.6);float q=max(0.,-p-.6);
     float y=b*.1*q*q/(1.+.25*q*q)+sin(p*3.+z*.02+uT*.4)*min(q,1.6)*1.4;
-    return vec3(-uA*p,mix(-4.,y,smoothstep(0.,.22,u)),z);}
+    return vec3(uOx-uA*p,mix(-4.,y,smoothstep(0.,.22,u)),z);}
   float L=lipz(z);
   if(u<2.)return ring((u-1.)*L,z,0.);
   float w=u-2.,pb=min(L,1.9);
@@ -66,19 +66,22 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 `;
 
 export const U = {
-  uA: { value: 26 }, uB: { value: 24 }, uCurl: { value: .8 }, uOpen: { value: 0 }, uPz: { value: 0 }, uT: { value: 0 },
+  uShift: { value: 0 }, uStars: { value: 0 }, uPz: { value: 0 }, uT: { value: 0 },
   uDeep: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uPale: { value: new THREE.Color() },
   uFoam: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() }, uSkyTop: { value: new THREE.Color() },
   uCloud: { value: new THREE.Color() }, uFuji: { value: new THREE.Color() }, uSun: { value: new THREE.Color() },
-  uInk: { value: new THREE.Color('#14213a') }, uBand: { value: new THREE.Vector3(0, .28, 0) }, uBolt: { value: 0 }, uSeed: { value: 0 }
+  uInk: { value: new THREE.Color('#14213a') }, uBolt: { value: 0 }, uSeed: { value: 0 }
 };
 
-export function makeWave() {
+// Uniforms that belong to one wave; the rest are shared.
+export const slotUniforms = () => ({ ...U, uA: { value: 26 }, uB: { value: 24 }, uCurl: { value: .8 }, uOpen: { value: 0 }, uOx: { value: 0 }, uSd: { value: 0 }, uOcean: { value: 7 }, uBand: { value: new THREE.Vector3(0, .28, 0) } });
+
+export function makeWave(uniforms, rows = 300) {
   const cols = [];
   for (let i = 0; i < 36; i++) cols.push(i / 36);
   for (let i = 0; i < 72; i++) cols.push(1 + i / 72);
   for (let i = 0; i <= 36; i++) cols.push(2 + i / 36);
-  const rows = 300, pos = [], idx = [], n = cols.length;
+  const pos = [], idx = [], n = cols.length;
   // rows get longer with distance ahead; 80 m behind, about 1100 m ahead
   for (let r = 0; r <= rows; r++) {
     const t = r / rows, d = -80 + 330 * t + 850 * t * t * t;
@@ -91,13 +94,13 @@ export function makeWave() {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: U, side: THREE.DoubleSide,
+    uniforms, side: THREE.DoubleSide,
     vertexShader: waveGLSL + /* glsl */`
     varying vec3 vP;varying float vU,vPhi,vLip,vD;
     void main(){
       float z=uPz-position.y;vU=position.x;vLip=lipz(z);
-      vPhi=vU<1.?-7.*pow(1.-vU,1.6):(vU-1.)*vLip;
-      vec3 p=waveP(vU,z);vP=p;vD=position.y;
+      vPhi=vU<1.?-uOcean*pow(1.-vU,1.6):(vU-1.)*vLip;
+      vec3 p=waveP(vU,z);vP=p;vP.x-=uOx;vD=position.y;
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
     }`,
     fragmentShader: noiseGLSL + /* glsl */`
@@ -166,18 +169,18 @@ export function makeSea() {
   const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: U, side: THREE.DoubleSide,
-    vertexShader: `uniform float uPz;varying vec3 vP;varying float vD;void main(){vec3 p=vec3(position.x*5600.,-3.6,uPz+position.z*5600.);vP=p;vec4 q=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*q;}`,
-    fragmentShader: noiseGLSL + `uniform vec3 uDeep,uMid,uPale,uFoam,uHaze;uniform float uPz;varying vec3 vP;
+    vertexShader: `uniform float uPz,uShift;varying vec3 vP;varying float vD;void main(){vec3 p=vec3(position.x*5600.,-3.6,uPz+position.z*5600.);vP=p;vP.x+=uShift;vec4 q=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*q;}`,
+    fragmentShader: noiseGLSL + `uniform vec3 uDeep,uMid,uPale,uFoam,uHaze;uniform float uPz,uShift;varying vec3 vP;
     float band(float q,float w){float f=max(fwidth(q),.0001);float d=abs(fract(q)-.5);return mix(1.-smoothstep(w-f,w+f,d),w*2.,smoothstep(.35,.9,f));}
     void main(){float z=vP.z;float r=vP.x*.06+sin(z*.02+vP.x*.012)*1.1+vn(vec2(vP.x*.03,z*.022))*2.4;float k=.5+.5*sin(z*.03+vP.x*.04);
       vec3 c=mix(uDeep,uMid,band(r,.12+.2*k));c=mix(c,uPale,band(r+.02,.03+.07*k));
-      float d=length(vec2(vP.x,z-uPz));gl_FragColor=vec4(mix(c,uHaze,smoothstep(380.,1300.,d)),1.);}`
+      float d=length(vec2(vP.x-uShift,z-uPz));gl_FragColor=vec4(mix(c,uHaze,smoothstep(380.,1300.,d)),1.);}`
   }));
   m.frustumCulled = false; return m;
 }
 
 // Hooked foam claws riding on the lip, as in the print.
-export function makeClaws() {
+export function makeClaws(uniforms) {
   const P = [], N = [], I = [];
   const hook = (ox, oy, oz, ang, len, rad, yaw, bend) => {
     const seg = 9, sides = 6, base = P.length / 3;
@@ -208,7 +211,7 @@ export function makeClaws() {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
   g.setIndex(I); g.instanceCount = 230;
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: U, side: THREE.DoubleSide,
+    uniforms, side: THREE.DoubleSide,
     vertexShader: waveGLSL + /* glsl */`
     varying vec3 vN;varying float vX,vD;
     void main(){
@@ -240,7 +243,7 @@ export function makeSky() {
     uniforms: U, side: THREE.BackSide, depthWrite: false, depthTest: false,
     vertexShader: `varying vec3 vR;void main(){vR=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position*100.,1.);gl_Position=p.xyww;}`,
     fragmentShader: noiseGLSL + /* glsl */`
-    uniform vec3 uHaze,uSkyTop,uCloud,uFuji,uSun,uInk,uFoam;uniform float uT,uBolt,uSeed;varying vec3 vR;
+    uniform vec3 uHaze,uSkyTop,uCloud,uFuji,uSun,uInk,uFoam;uniform float uT,uBolt,uSeed,uStars;varying vec3 vR;
     float fb(vec2 p){return vn(p)*.55+vn(p*2.1+3.)*.3+vn(p*4.3+9.)*.15;}
     void main(){
       vec3 d=normalize(vR);float az=atan(d.x,-d.z),el=asin(d.y);
@@ -275,6 +278,15 @@ export function makeSky() {
         float bw=.006*(1.+el);
         c=mix(c,vec3(.86,.35,.18),step(abs(bx),bw)*step(.1,el)*step(el,.9));
         c=mix(c,uFoam,.22*uBolt);
+      }
+      // stars: flat paper dots, a few big ones, and one brushed comet
+      if(uStars>0.&&el>0.){
+        vec2 q=vec2(az*9.,el*11.);vec2 id=floor(q);vec2 f=fract(q)-.5;float hs=h21(id);
+        vec2 off=(vec2(h21(id+3.),h21(id+7.))-.5)*.6;float sr2=hs>.93?.13:.035+.05*hs;float sd=length(f-off);
+        c=mix(c,uFoam,uStars*(1.-smoothstep(sr2-.02,sr2+.02,sd))*step(.35,hs)*(1.-body));
+        vec2 cm=vec2(az+.55,el-.75);cm=vec2(cm.x*.9+cm.y*.43,-cm.x*.43+cm.y*.9);
+        float tail=step(0.,cm.x)*step(cm.x,.5)*step(abs(cm.y),.022*(1.-cm.x*2.)*(.6+.4*vn(vec2(cm.x*9.,cm.y*160.))));
+        c=mix(c,uFoam,uStars*max(tail,1.-step(.028,length(cm))));
       }
       if(el<.0)c=uHaze;
       gl_FragColor=vec4(c,1.);

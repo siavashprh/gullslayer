@@ -15,7 +15,7 @@ export const G = { S: null, mode: 'title', clock: 0, bot: null, I: { x: 0, y: 0,
 export const grit = k => { const S = G.S; if (S.mode === 'wave') S.grit = Math.min(T.grit, S.grit + k); };
 
 export const freshState = () => ({
-  boons: [], swell: 1, perk: { launch: 1, arm: 0, window: 1, heal: T.countersPerHeal, points: 1, tube: false, blast: 1, gate: 1 }, tubeBreath: 0, omenT: 0, run: null, runCool: .7, lastSet: '', smash: 0, smashT: -9, lipSpray: 0, fishT: 4, whaleT: 14,
+  boons: [], swell: 1, perk: { launch: 1, arm: 0, window: 1, heal: T.countersPerHeal, points: 1, tube: false, blast: 1, gate: 1 }, tubeBreath: 0, omenT: 0, run: null, runCool: .2, front: undefined, lastSet: '', smash: 0, smashT: -9, lipSpray: 0, fishT: 4, whaleT: 14,
   mode: 'wave', time: 0, dt: 0, stage: 0, stageT: 0, ts: 1, stop: 0,
   // on the face: phi is how far up, th the board's heading, vs / fz the velocity up the face / down the line
   phi: .15, th: .2, vs: 8, fz: 46, z: 0, steer: 0, load: 0, slip: 0, comp: 0, compV: 0, charge: 0, prime: 0, primeT: 0, held: false,

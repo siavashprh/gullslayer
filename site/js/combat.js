@@ -1,7 +1,7 @@
 // Sword, deflects, and the gulls.
 import { T, STAGES } from './config.js';
 import { G, V, clamp, rnd, pick, grit } from './state.js';
-import { W, arcLen, heightAt } from './wave.js';
+import { W, arcLen, heightAt, keepDry } from './wave.js';
 import { hero, parts, strokes, birds, kois } from './world.js';
 import { points, pop, hurt, heal, smashNear } from './rules.js';
 import { judge, notePlace, untilBeat } from './rhythm.js';
@@ -65,7 +65,7 @@ export function spawn(b) {
   b.set(t); b.hp = t === 'armor' ? 2 : 1; b.alive = true; b.st = 'fly'; b.t = 0; b.g.visible = true; b.g.scale.setScalar(t === 'gold' ? 1.35 : 1.75); b.p ||= V();
   if (S.mode === 'air') { const k = rnd(.5, 1.6); b.home = { x: clamp(S.x + rnd(-11, 14), -a * 1.1, a * .5), y: Math.max(top + 6, S.y + S.vy * k - T.airG * k * k / 2 + rnd(-2, 9)), rz: rnd(15, 30) }; }
   else b.home = { x: rnd(-a * 1.1, a * .4), y: top + rnd(9, 45), rz: rnd(45, 120) };
-  b.p.set(b.home.x + rnd(-40, 40), b.home.y + rnd(20, 45), S.z - rnd(110, 190));
+  b.sz = t === 'gold' ? 1.35 : 1.75; b.grow = 0; b.p.set(b.home.x + rnd(-40, 40), b.home.y + rnd(20, 45), S.z - (S.mode === 'air' ? rnd(130, 190) : rnd(230, 330)));
 }
 export function moveKoi() { const S = G.S; for (const k of kois) if (k.alive) { if (!S.ph || k.st !== 'note') { k.alive = false; k.g.visible = false; continue; } notePlace(k, k.p); k.place(k.n.v, S.time); } }
 export function moveBirds(dt) {
@@ -89,7 +89,7 @@ export function moveBirds(dt) {
       const k = Math.min(1, b.t / T.dive), e = k * k; p.set(b.from.x + (S.pos.x - b.from.x) * e, b.from.y + (S.pos.y + 2.4 - b.from.y) * e + Math.sin(k * Math.PI) * 2, S.z + b.from.z * (1 - e) - 2 * e); fold = 1; amp = .06;
       if (k >= 1) { const r = settle(b.phi0, false, b.t - T.dive); if (r === 'wait') { /* hangs at the blade for a breath */ } else if (r === 'deflect') { b.st = 'stun'; b.t = 0; } else { b.st = 'fly'; b.home = { x: S.pos.x + b.side * 20, y: S.pos.y + 30, rz: 55 }; } }
     } else if (b.st === 'stun') { const k = 1 - Math.exp(-7 * dt); p.z -= S.fz * dt; p.x += (S.pos.x + b.side * 1.5 - p.x) * k; p.y += (S.pos.y + 4.5 - p.y) * k; p.z += (S.z - 12 - p.z) * k; rear = .8; rate = 26; amp = .25; if (b.t > 2.3) { b.st = 'fly'; b.home = { x: S.pos.x, y: S.pos.y + 25, rz: 50 }; } }
-    b.pose(dt, fold, rear); b.flap(S.time, rate, amp, b.st === 'fly'); b.watch(dt, S.mode === 'wipe' ? null : S.pos); b.g.rotation.set(b.st === 'dive' ? -.75 : clamp((p.y - oy) / (dt || 1) * .02, -.5, .5), b.st === 'dive' || b.st === 'tell' || b.st === 'note' ? Math.PI : 0, b.st === 'stun' ? Math.sin(S.time * 17) * .5 : clamp(-(p.x - ox) / (dt || 1) * .05, -.9, .9)); b.g.position.copy(p);
+    b.pose(dt, fold, rear); b.flap(S.time, rate, amp, b.st === 'fly'); b.watch(dt, S.mode === 'wipe' ? null : S.pos); b.g.rotation.set(b.st === 'dive' ? -.75 : clamp((p.y - oy) / (dt || 1) * .02, -.5, .5), b.st === 'dive' || b.st === 'tell' || b.st === 'note' ? Math.PI : 0, b.st === 'stun' ? Math.sin(S.time * 17) * .5 : clamp(-(p.x - ox) / (dt || 1) * .05, -.9, .9)); if (b.st !== 'note') keepDry(p, 2.6, 1 - Math.exp(-9 * dt)); b.grow = Math.min(1, (b.grow ?? 1) + dt / (b.st === 'note' ? .3 : 1.1)); b.g.scale.setScalar(b.sz * (1 - (1 - b.grow) ** 3)); b.g.position.copy(p);
   });
   // who the sword reaches for
   S.target = S.mode === 'wave' ? birds.find(b => b.st === 'stun' && live(b)) || null : null;

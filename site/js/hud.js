@@ -63,7 +63,7 @@ export function hud() {
   if (S.sp) t = key.s + ' as fast as you can'; else if (takoOpen().length) t = S.stats.tako ? '' : key.s + ' to cut the arm'; else if (full && !D.ink) t = key.i + ' stops the world'; else if (S.target?.st === 'stun' && !D.counter) t = key.s + ' while it is open';
   else if (nr) { if (holds) t = S.stats.koi < 2 ? 'Hold ' + key.s + ' until the ring fills' : ''; else if (S.stats.notes < 7) t = (nr.red ? key.p : key.s) + (nr.arrow && nr.arrow !== 'side' ? ' with ' + ARROW[nr.arrow] : '') + ' as the ring lands'; } else if (list.length && S.stats.deflects < 2) t = key.p + ' as the ring lands';
   else if (S.final === 'ready') t = 'One last launch. Make it a big one'; else if (!D.land) { if (S.mode === 'wave') t = G.rookie && S.time < 3 ? 'Ride straight through the barrels' : S.phi < .55 && S.th < .4 ? 'Hold ' + key.l + ' to climb' : 'Hold ' + key.j + ', let go near the top'; else if (air && S.vy < 0 && S.y < heightAt(S.z) + 14) t = 'Let go of everything to land level'; }
-  else if (S.run && !D.shrine) { t = 'Follow the lanterns'; if (S.stats.gates > 2) D.shrine = 1; } else if (G.rookie && S.mode === 'wave' && S.stats.smashed < 5 && S.time < 60) t = 'Smash things to earn more cuts';
+  else if (S.run && S.z < S.run.z0 + 130 && !D.shrine) { t = 'Follow the lanterns'; if (S.stats.gates > 2) D.shrine = 1; } else if (G.rookie && S.mode === 'wave' && S.stats.smashed < 5 && S.time < 60) t = 'Smash things to earn more cuts';
   if (!opt.hints) t = ''; if (shown.hintT !== t) { shown.hintT = t; if (t) { $('hint').textContent = t; } $('hint').style.opacity = t ? 1 : 0; at.half = $('near').offsetWidth / 2; }
 
   // ---- place the group just under the board

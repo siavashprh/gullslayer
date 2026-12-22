@@ -45,7 +45,7 @@ function feed() {
     const big = bossOpen(), stun = big && S.B.st === 'stun'; let b = boss;
     // now and then a carp streamer: a long note, held
     const koi = !big && s >= 1 && p.hits + p.notes.length > 1 && Math.random() < .13 && Math.ceil(S.arm) - p.notes.length > 1 && kois.find(k => !k.alive);
-    if (koi) { b = koi; b.alive = true; b.st = 'note'; b.g.visible = true; b.p.copy(S.pos).add(V(rnd(-20, 20), 30, -120)); } else if (!big) { b = birds.filter(b => live(b) && b.st === 'fly').sort((a, b) => a.p.distanceToSquared(S.pos) - b.p.distanceToSquared(S.pos))[0] || birds.find(b => !b.alive); if (!b) return; if (!b.alive) S.spawn(b); b.st = 'note'; b.t = 0; if (b.type === 'bomber' && s < 1) b.set('gull'); }
+    if (koi) { b = koi; b.alive = true; b.st = 'note'; b.g.visible = true; b.grow = 0; b.p.copy(S.pos).add(V(rnd(-20, 20), 34, -170)); } else if (!big) { b = birds.filter(b => live(b) && b.st === 'fly').sort((a, b) => a.p.distanceToSquared(S.pos) - b.p.distanceToSquared(S.pos))[0] || birds.find(b => !b.alive); if (!b) return; if (!b.alive) S.spawn(b); b.st = 'note'; b.t = 0; if (b.type === 'bomber' && s < 1) b.set('gull'); }
     p.side = -(p.side || pick([-1, 1])); const at = V(p.side * rnd(5.2, 7.6), rnd(3.4, 7.2), -3), first = !p.hits && !p.notes.length;
     const redOdds = first || stun ? 0 : big ? [0, .34, .24, .14][S.B.life] : (s ? .1 + .05 * s : S.stats.notes > 10 ? .1 : 0) * (W.cur.kind.atk ? 2.2 : 1) * (S.tide > 3 ? 1.8 : 1), red = !koi && b.type !== 'gold' && b.type !== 'bomber' && Math.random() < redOdds;
     const dir = red || stun || koi ? null : big ? pick(['side', 'up', 'down']) : b.type === 'armor' ? 'down' : s && Math.random() < .3 ? pick(['up', 'down']) : null;

@@ -1,6 +1,6 @@
 // Everything that moves: surfer, gulls, albatross, boats, gates, particles, brush strokes.
 import * as THREE from 'three';
-import { surf, frame } from './wave.js';
+import { W, surf, skin, frame, arcLen } from './wave.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0), _lt = V(), _ln = V();
 
@@ -357,11 +357,11 @@ export class Lanterns {
     const g = new THREE.SphereGeometry(.62, 10, 8); g.scale(1, 1.25, 1); this.m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ vertexShader: `varying vec3 n;varying float y;void main(){y=position.y;n=normalize(mat3(viewMatrix)*mat3(instanceMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);}`, fragmentShader: `varying vec3 n;varying float y;void main(){vec3 c=mix(vec3(.93,.62,.22),vec3(1.,.90,.62),smoothstep(.35,.9,n.z));if(abs(y)>.60)c=vec3(.09,.14,.24);else if(abs(fract(y*3.2)-.5)<.07)c*=.8;gl_FragColor=vec4(c,1.);}` }), n);
     this.m.frustumCulled = false; this.l = []; this.n = n; this.o = new THREE.Object3D(); scene.add(this.m); this.clear();
   }
-  lay(l) { this.l = l.slice(0, this.n).map(q => ({ ...q, p: V(), t: 0 })); }
+  lay(l, w, time) { this.l = l.slice(0, this.n).map(q => ({ ...q, w, born: time, p: V(), t: 0 })); }
   clear() { this.l = []; this.update(0); }
-  at(q) { surf(q.phi, q.z, q.p); frame(q.phi, q.z, _lt, _ln); q.p.addScaledVector(_ln, 2.1); }
-  take(p, r) { let n = 0; if (r) for (const q of this.l) if (!q.t && Math.abs(q.z - p.z) < 3.5 && q.p.distanceTo(p) < r + 1.5) { q.t = 1; n++; } return n; }
-  update(time, beat = 0) { const o = this.o; for (let i = 0; i < this.n; i++) { const q = this.l[i]; if (!q || q.t) o.scale.setScalar(0); else { this.at(q); o.position.copy(q.p); o.position.y += Math.sin(time * 3 + i) * .15; o.scale.setScalar(1.1 + .3 * beat); o.rotation.z = Math.sin(time * 2 + i) * .15; } o.updateMatrix(); this.m.setMatrixAt(i, o.matrix); } this.m.instanceMatrix.needsUpdate = true; }
+  at(q) { skin(q.phi, q.z, q.p, q.w); frame(q.phi, q.z, _lt, _ln, q.w); q.p.addScaledVector(_ln, 2.1); }
+  take(p, r) { let n = 0; if (r) for (const q of this.l) if (!q.t && q.w === W.cur && Math.abs(q.z - p.z) < 3.5 && q.p.distanceTo(p) < r + 1.5) { q.t = 1; n++; } return n; }
+  update(time, beat = 0) { const o = this.o; for (let i = 0; i < this.n; i++) { const q = this.l[i]; if (!q || q.t) o.scale.setScalar(0); else { this.at(q); o.position.copy(q.p); o.position.y += Math.sin(time * 3 + i) * .15; o.scale.setScalar((1.1 + .3 * beat) * Math.max(0, Math.min(1, (time - q.born) * 1.2 - (i % 12) * .06))); o.rotation.z = Math.sin(time * 2 + i) * .15; } o.updateMatrix(); this.m.setMatrixAt(i, o.matrix); } this.m.instanceMatrix.needsUpdate = true; }
 }
 
 // ---------- a school of flying fish ----------
@@ -407,5 +407,26 @@ export class Koi {
     const mouth = add(this.g, new THREE.TorusGeometry(.55, .13, 6, 14), C.dark, 0, 0, 0); mouth.scale.y = 1.15; for (const s of [-1, 1]) { const t = add(this.g, new THREE.ConeGeometry(1.2, 3.2, 3), C.indigo, 0, s * .9, L + .8); t.scale.x = .12; t.rotation.x = -Math.PI / 2 + s * .5; }
     this.type = 'koi'; this.p = V(); this.alive = false; this.hp = 1; this.g.visible = false; this.st = 'gone'; this.ph = Math.random() * 6;
   }
-  place(dir, t) { this.g.position.copy(this.p); _d.copy(this.p).add(dir); this.g.lookAt(_d); this.g.rotateZ(Math.sin(t * 5 + this.ph) * .14); this.g.rotateY(Math.sin(t * 7 + this.ph) * .06); this.g.scale.setScalar(1.25); }
+  place(dir, t) { this.g.position.copy(this.p); _d.copy(this.p).add(dir); this.g.lookAt(_d); this.g.rotateZ(Math.sin(t * 5 + this.ph) * .14); this.g.rotateY(Math.sin(t * 7 + this.ph) * .06); this.grow = Math.min(1, (this.grow ?? 1) + .04); this.g.scale.setScalar(1.25 * this.grow); }
+}
+
+// Where things meet the sea: broken white water hugging whatever floats, and rings running out from a splash.
+const _cp = V(), _ct = V(), _cn = V(), _cf = V(), _cs = V();
+export class Contact {
+  constructor(scene, n = 110) {
+    this.n = n; this.i = 0; this.r = []; const q = new THREE.PlaneGeometry(2, 2, 6, 6), g = new THREE.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.attributes.position); this.a = ['A', 'B', 'C'].map(k => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); g.setAttribute(k, a); return a; });
+    this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6,
+      vertexShader: 'attribute vec4 A,B,C;varying vec2 v;varying float s,a;void main(){v=position.xy;s=B.w;a=C.w;vec3 n=normalize(cross(C.xyz,B.xyz));vec3 p=A.xyz+B.xyz*v.x+C.xyz*v.y+n*0.;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);if(A.w<=0.)gl_Position=vec4(9.);}',
+      fragmentShader: `varying vec2 v;varying float s,a;void main(){float d=length(v),t=atan(v.y,v.x),w=.10*sin(t*5.+s*7.)+.07*sin(t*9.-s*13.)+.05*sin(t*17.+s*3.);vec3 c=vec3(.95,.91,.82);
+        if(a<0.){float o=.86+w,i=.50+.8*w;if(d>o)discard;if(d<i&&sin(v.x*9.+s*5.)*sin(v.y*8.-s*3.)<.35)discard;if(d>o-.07)c=vec3(.55,.70,.78);} // clinging foam
+        else{float R=.25+.7*a,h=.16*(1.-a)*(1.-a)+.012;float e=abs(d-R-w*.5*(1.-a));if(e>h)discard;if(step(.55-.5*a,.5+.5*sin(t*13.+s*9.))<.5&&a>.35)discard;if(e>h*.6)c=vec3(.55,.70,.78);} // a ring, breaking up as it spreads
+        gl_FragColor=vec4(c,1.);}` })); this.m.frustumCulled = false; this.m.renderOrder = 6; scene.add(this.m);
+  }
+  begin() { this.i = 0; }
+  put(phi, z, w, along, across, seed, age = -1, turn = 0) {
+    if (this.i >= this.n) return; const i = this.i++ * 4, [A, B, C] = this.a.map(a => a.array); skin(phi, z, _cp, w); frame(phi, z, _ct, _cn, w); if (phi < 0) { _ct.set(-1, 0, 0); _cn.set(0, 1, 0); } _cp.addScaledVector(_cn, .10); _cf.set(0, 0, -1); if (turn) { _cs.copy(_ct); _ct.multiplyScalar(Math.cos(turn)).addScaledVector(_cf, -Math.sin(turn)); _cf.multiplyScalar(Math.cos(turn)).addScaledVector(_cs, Math.sin(turn)); }
+    A.set([_cp.x, _cp.y, _cp.z, 1], i); B.set([_ct.x * across, _ct.y * across, _ct.z * across, seed], i); C.set([_cf.x * along, _cf.y * along, _cf.z * along, age], i);
+  }
+  ring(phi, z, size, w = W.cur, L = 1.1) { this.r.push({ phi, z, size, w, L, t: 0, s: Math.random() * 6 }); if (this.r.length > 24) this.r.shift(); }
+  end(dt) { this.r = this.r.filter(r => (r.t += dt / r.L) < 1); for (const r of this.r) this.put(r.phi, r.z, r.w, r.size, r.size, r.s, 1 - (1 - r.t) ** 2); for (let k = this.i; k < this.n; k++) this.a[0].array[k * 4 + 3] = 0; for (const a of this.a) a.needsUpdate = true; }
 }

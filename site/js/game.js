@@ -1,7 +1,7 @@
 // Entry point: one simulation step, the frame loop, and the menus.
 import { T, STAGES, KINDS, TIDES } from './config.js';
 import { G, V, clamp, damp, rnd, freshState } from './state.js';
-import { W, U, surf, phiOfX, heightAt } from './wave.js';
+import { W, U, surf, skin, phiOfX, heightAt } from './wave.js';
 import { hero, parts, strokes, wake, birds, boss, kois, fish, whale, scene, post, view, resize, render, resetWaves, syncWaves, palette, cam, setDetail, detail, frameFor } from './world.js';
 import { readInput, clear, on, rumble } from './input.js';
 import { ride, fly, speed } from './physics.js';
@@ -44,9 +44,9 @@ export function step(real) {
   stageStep(dt); if (S.mode === 'wave') ride(dt); else if (S.mode === 'air') fly(dt); else tumble(dt);
   S.real = real; inkStep(real); beatStep(real); S.punch -= real; phraseStep(); swordStep(real, dt); moveBirds(dt); moveProps(dt); bossStep(dt); takoStep(dt); debrisStep(dt); if (S.mode === 'air') S.pos.set(S.x, S.y, S.z);
 
-  hero.g.position.copy(S.pos); hero.update(S.sp ? real : dt, { mode: S.mode, crouch: G.I.jump, steer: S.mode === 'wave' ? S.steer : 0, comp: S.comp, load: S.mode === 'wave' ? S.load : 0, tuck: S.tuck, vy: S.vy, tube: S.inTube, stum: S.stum > 0, tumble: S.mode === 'wipe' ? S.wipeT : 0, next: nextNote() });
-  hero.after(dt, S.pos); hero.g.visible = !(S.safe > 0 && S.time > 2 && S.mode !== 'wipe' && Math.floor(S.time * 14) % 2);
-  if (Math.abs(S.wakeZ - S.z) > 1.1) { S.wakeZ = S.z; const p = S.pos.clone().addScaledVector(S.normal, .3).add(V(0, 0, 2)), w = 1.5 + Math.min(1.6, Math.abs(S.slip) * .07); wake.push(p.clone().addScaledVector(S.tan, w), p.clone().addScaledVector(S.tan, -w), S.mode === 'wave'); }
+  if (S.mode === 'wave') { skin(S.phi, S.z, hero.g.position); hero.g.position.addScaledVector(S.normal, .16 + .42 * Math.sin(S.th) ** 2 * clamp(S.phi, 0, 1)); hero.rode = (hero.rode ?? 0) + (1 - (hero.rode ?? 0)) * Math.min(1, dt * 12); hero.g.position.lerpVectors(S.pos, hero.g.position.clone(), hero.rode); } else { hero.g.position.copy(S.pos); hero.rode = 0; } hero.update(S.sp ? real : dt, { mode: S.mode, crouch: G.I.jump, steer: S.mode === 'wave' ? S.steer : 0, comp: S.comp, load: S.mode === 'wave' ? S.load : 0, tuck: S.tuck, vy: S.vy, tube: S.inTube, stum: S.stum > 0, tumble: S.mode === 'wipe' ? S.wipeT : 0, next: nextNote() });
+  hero.after(dt, hero.g.position.clone()); hero.g.visible = !(S.safe > 0 && S.time > 2 && S.mode !== 'wipe' && Math.floor(S.time * 14) % 2);
+  if (Math.abs(S.wakeZ - S.z) > 1.1) { S.wakeZ = S.z; const p = hero.g.position.clone().addScaledVector(S.normal, .14).add(V(0, 0, 2)), w = 1.5 + Math.min(1.6, Math.abs(S.slip) * .07); wake.push(p.clone().addScaledVector(S.tan, w), p.clone().addScaledVector(S.tan, -w), S.mode === 'wave'); }
   parts.update(dt); strokes.update(real, cam);
 
   const climb = S.mode === 'air' || S.phi > .8 && S.vs > 0; S.open = damp(S.open, climb ? 1 : 0, climb ? 6 : 1.3, dt); W.cur.open = S.open; syncWaves(); bandUniform(); U.uPz.value = S.z; U.uT.value = S.time;

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { T } from './config.js';
 import { G, V, clamp, damp, rnd, turnGap, TAU, grit } from './state.js';
 import { W, surf, arcLen, frame, phiOfX, heightAt, curlAt } from './wave.js';
-import { hero, parts } from './world.js';
+import { hero, parts, contact } from './world.js';
 import { points, bank, pop, wipe, heal, nextStage, canTransfer, landOn } from './rules.js';
 import { opt } from './settings.js';
 import { fx } from './audio.js';
@@ -159,5 +159,5 @@ export function land() {
   if (S.small) { S.small = false; S.chain = 0; return; }
   S.runCool = Math.min(S.runCool, .2); landOn(); if (S.airTop > 40) points(Math.round(S.airTop) * 8, Math.round(S.airTop) + ' m air');
   S.cleanRow = clean ? S.cleanRow + 1 : 0; S.stats.cleanRow = Math.max(S.stats.cleanRow, S.cleanRow); bank(clean, heavy); if (S.chain >= 5 && clean) hero.play('flourish', .15);
-  S.chain = 0; S.shake = heavy ? .8 : .45; S.seen.land = 1; fx.land(clean); for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, k = heavy ? 24 : 17; parts.add(S.pos, V(0, 0, -S.fz * .9).addScaledVector(S.tan, Math.cos(a) * k).addScaledVector(S.normal, 9 + (i % 2) * 4).add(V(0, 0, Math.sin(a) * k)), i % 2 ? 1.5 : .8, .75); } parts.burst(S.pos, heavy ? 40 : 24, 34, heavy ? 1.6 : 1.2, .8, 0, V(4, 14, -S.fz * .9));
+  contact.ring(S.phi, S.z, heavy ? 17 : 12); contact.ring(S.phi, S.z - 4, heavy ? 10 : 7, undefined, .7); S.chain = 0; S.shake = heavy ? .8 : .45; S.seen.land = 1; fx.land(clean); for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, k = heavy ? 24 : 17; parts.add(S.pos, V(0, 0, -S.fz * .9).addScaledVector(S.tan, Math.cos(a) * k).addScaledVector(S.normal, 9 + (i % 2) * 4).add(V(0, 0, Math.sin(a) * k)), i % 2 ? 1.5 : .8, .75); } parts.burst(S.pos, heavy ? 40 : 24, 34, heavy ? 1.6 : 1.2, .8, 0, V(4, 14, -S.fz * .9));
 }

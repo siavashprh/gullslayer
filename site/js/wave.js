@@ -7,7 +7,7 @@ import { fujiGLSL, FUJI } from './fuji.js';
 // A wave is plain data. Three are alive at once: the one being ridden, the next one
 // rising on the left, and the last one rolling away on the right.
 export const makeWaveData = (cfg, seed, ox) => ({ a: cfg.a, b: cfg.b, curl: cfg.curl, seed, ox, open: 0, rise: 1 });
-export const W = { cur: null, left: null, right: null, t: 0 };
+export const W = { cur: null, left: null, right: null, l2: null, l3: null, r2: null, t: 0 }; // l2, l3 and r2 are the swells beyond, already rolling
 export const lipPhi = (z, w = W.cur) => 1.72 + curlAt(z, w) * w.rise * 1.2;
 
 const sst = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -23,6 +23,19 @@ export function surf(phi, z, out, w = W.cur) {
   const k = Math.max(0, -phi - 0.6);
   return out.set(w.ox - w.a * phi, b * 0.1 * k * k / (1 + 0.25 * k * k), z);
 }
+// the water exactly as drawn, ripples and all. Whatever touches the sea is placed with this.
+export function skin(phi, z, out, w = W.cur) {
+  surf(phi, z, out, w); const t = W.t;
+  if (phi < 0) { out.y += Math.sin(phi * 3 + z * .02 + t * .4) * Math.min(Math.max(0, -phi - .6), 1.6) * 1.4; return out; }
+  const L = lipPhi(z, w) + .06 * Math.sin(z * .21 - t * 1.4) + .05 * Math.sin(z * .47 + t * 2.3); let r = .5 + .5 * Math.sin(phi * 8.5 - t * 3.1 + z * .13 + Math.sin(z * .05) * 2); r *= .5 + .5 * Math.sin(phi * 3 - t * 1.3 - z * .06);
+  const off = w.b * w.rise * .03 * r * sst(0, .3, phi) * (1 - sst(L - .35, L, phi)); out.x -= off * Math.sin(phi); out.y -= off * Math.cos(phi); return out;
+}
+// keeps a flying thing on the air side of the wall of water
+export function keepDry(p, m, k = 1, w = W.cur) {
+  const b = heightAt(p.z, w), dx = p.x - w.ox; if (dx >= 0) { const y = surf(-dx / w.a, p.z, _sk, w).y + m; if (p.y < y) p.y += (y - p.y) * k; return; }
+  const top = b * (1 - Math.cos(Math.min(2.6, lipPhi(p.z, w)))); if (p.y > top || dx < -w.a * 1.5) return; const u = dx / (w.a - m), v = (p.y - b) / (b - m), r = Math.hypot(u, v); if (r > 1) { p.x += (w.ox + dx / r - p.x) * k; p.y += (b + (p.y - b) / r - p.y) * k; }
+}
+const _sk = new THREE.Vector3();
 export const arcLen = (phi, z, w = W.cur) => phi < 0 ? w.a : Math.hypot(w.a * Math.cos(phi), heightAt(z, w) * Math.sin(phi));
 export const phiOfX = (x, w = W.cur) => { x -= w.ox; return x > 0 ? -x / w.a : Math.asin(Math.min(1, -x / w.a)); };
 // tangent (up the face) and inner normal, in the XY plane

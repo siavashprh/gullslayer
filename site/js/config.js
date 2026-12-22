@@ -44,7 +44,7 @@ export const GOALS = [
   ['Cut 80 gulls in one run', s => s.gulls >= 80], ['Deflect 20 attacks in one run', s => s.deflects >= 20], ['Spin and flip in the same jump', s => s.both],
   ['Bank 60,000 in one landing', s => s.bank >= 60000], ['Slay it with 3 breaths left', s => s.won && s.hp >= 3], ['Reach the albatross unhurt', s => s.stage >= 3 && s.hurtBefore === 0],
   ['Finish a shrine run', s => s.shrines >= 1], ['Collect 60 lanterns in one run', s => s.lanterns >= 60], ['Carry 4 powers at once', s => s.boons >= 4], ['Finish 4 shrine runs in one run', s => s.shrines >= 4],
-  ['Keep a flow of 15', s => s.flow >= 15], ['Play a perfect phrase', s => s.phrases >= 1], ['Hit 60 perfect cuts in one run', s => s.perfects >= 60]
+  ['Keep a flow of 15', s => s.flow >= 15], ['Smash 40 things in one run', s => s.smashed >= 40], ['Sink 5 boats in one run', s => s.boats >= 5], ['Play a perfect phrase', s => s.phrases >= 1], ['Hit 60 perfect cuts in one run', s => s.perfects >= 60]
 ];
 export const SASHES = [['Vermilion', '#c63d28', 0], ['Indigo', '#2f6fa8', 3], ['Gold', '#d99a2b', 6], ['Paper', '#f3e8cf', 10], ['Ink', '#18243c', 15]];
 

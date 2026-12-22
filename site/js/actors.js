@@ -305,7 +305,7 @@ export function makeBoat() {
   for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { const a = i * 5 + k; I.push(a, a + 5, a + 1, a + 1, a + 5, a + 6); }
   let h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); h.setIndex(I); h = h.toNonIndexed(); h.computeVertexNormals(); add(g, h, C.straw, 0, 0, 0, THREE.DoubleSide);
   const crew = []; for (let i = -3; i <= 3; i++) { const side = i % 2 ? 1 : -1, r = new THREE.Group(); r.position.set(side * .35, .8, i * 1.15); g.add(r); const b = add(r, new THREE.SphereGeometry(.42, 8, 7), C.indigo, 0, .3, 0); b.scale.y = 1.15; add(r, new THREE.SphereGeometry(.24, 8, 6), C.skin, 0, .9, -.15); add(r, new THREE.SphereGeometry(.25, 8, 4, 0, 6.3, 0, 1.2), i % 3 ? C.cream : C.red, 0, .94, -.15); const o = new THREE.Group(); o.position.set(side * 1.25, 1.05, i * 1.15); g.add(o); const s = add(o, new THREE.CylinderGeometry(.05, .05, 4.4, 5), C.wood, side * 1.1, -.3, 0); s.rotation.z = side * 1.25; add(o, new THREE.BoxGeometry(.9, .08, .3), C.wood, side * 3, -.95, 0).rotation.z = -side * .3; crew.push({ r, o, side }); }
-  g.userData.row = t => { for (const c of crew) { c.r.rotation.x = Math.sin(t) * .38; c.o.rotation.y = c.side * Math.cos(t) * .42; c.o.rotation.z = c.side * Math.max(0, Math.sin(t)) * .28; } };
+  g.userData.crew = crew; g.userData.row = t => { for (const c of crew) { c.r.rotation.x = Math.sin(t) * .38; c.o.rotation.y = c.side * Math.cos(t) * .42; c.o.rotation.z = c.side * Math.max(0, Math.sin(t)) * .28; } };
   add(g, new THREE.BoxGeometry(2.6, .12, .3), C.wood, 0, 1.05, -4.4); add(g, new THREE.BoxGeometry(2.6, .12, .3), C.wood, 0, 1.05, 4.4); return g;
 }
 
@@ -374,4 +374,13 @@ export function makeWhale() {
   for (let i = -4; i <= 4; i++) { const b = add(g, new THREE.CapsuleGeometry(.42, 13 - Math.abs(i) * 1.1, 3, 6), C.cream, i * .95, -4.55 + Math.abs(i) ** 2 * .13, -7); b.rotation.x = Math.PI / 2; }
   for (const s of [-1, 1]) { const f = add(g, new THREE.ConeGeometry(1.5, 10, 4), C.dark, s * 7.5, -2, -4); f.scale.z = .22; f.rotation.set(.3, 0, -s * 2.1); add(g, new THREE.SphereGeometry(.35, 8, 6), C.cream, s * 4.7, -1.2, -11); }
   const tail = new THREE.Group(); tail.position.z = 15; g.add(tail); for (const s of [-1, 1]) { const f = add(tail, new THREE.ConeGeometry(2.2, 8, 4), C.dark, s * 3.4, 0, 2.4); f.scale.z = .2; f.rotation.set(Math.PI / 2, 0, -s * 1.05, 'YXZ'); f.rotation.set(1.57, 0, -s * 1.15); } g.userData = { t: 9, z: 0, tail }; g.scale.setScalar(1.6); return g;
+}
+
+// ---------- flotsam: things that exist to be ridden through ----------
+export function makeFlotsam(kind) {
+  const g = new THREE.Group();
+  if (kind === 'barrel') { const b = new THREE.CylinderGeometry(1, 1, 2.3, 14, 6), p = b.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + .2 * (1 - (p.getY(i) / 1.15) ** 2); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } b.computeVertexNormals(); add(g, b, C.straw, 0, .7, 0); for (const y of [-.6, .6]) { const r = add(g, new THREE.TorusGeometry(1.17, .09, 5, 18), C.dark, 0, .7 + y, 0); r.rotation.x = Math.PI / 2; } add(g, new THREE.CircleGeometry(.62, 16), C.red, 0, 1.87, 0).rotation.x = -Math.PI / 2; }
+  else if (kind === 'crate') { add(g, new THREE.BoxGeometry(2.1, 2.1, 2.1), C.wood, 0, .7, 0); for (const s of [-1, 1]) for (const q of [-.8, .8]) { add(g, new THREE.BoxGeometry(2.3, .28, .12), C.straw, 0, .7 + q, s * 1.08); add(g, new THREE.BoxGeometry(.12, .28, 2.3), C.straw, s * 1.08, .7 + q, 0); } }
+  else { add(g, new THREE.SphereGeometry(1.15, 16, 12), '#3f7a4c', 0, .6, 0); for (let i = 0; i < 6; i++) { const r = add(g, new THREE.TorusGeometry(1.16, .06, 4, 20), '#24482f', 0, .6, 0); r.rotation.y = i * Math.PI / 6; } }
+  g.scale.setScalar(1.25); return g;
 }

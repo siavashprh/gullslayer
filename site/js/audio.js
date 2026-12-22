@@ -89,6 +89,8 @@ export const fx = new Proxy({
   perfect(n) { const t = ac.currentTime; pluck(t, note(10 + Math.min(n, 12) % 13), .2, .9); hiss(t, 'highpass', 6500, 9000, .14, .12); },
   hit(n, q = 1) { n = Math.min(n, 9); const t = ac.currentTime; hiss(t, 'highpass', 2500, 5000, .4, .1); drum(t, 120, .5, .16); pluck(t, note(5 + n), .32); if (n > 2) pluck(t + .03, note(8 + n), .15); },
   dive() { water('splash', .5, { rate: rand(1.3, 1.7), pan: rand(-.5, .5) }); },
+  wood(n) { const t = ac.currentTime; drum(t, 150 + Math.min(n, 9) * 22, .55, .09); hiss(t, 'bandpass', 1500, 600, .4, .08, 1.6); hiss(t + .02, 'bandpass', 3200, 1500, .2, .1, 2); pluck(t, note(4 + Math.min(n, 10)), .13, .4); },
+  wreck() { const t = ac.currentTime; drum(t, 60, 1, .4); for (let i = 0; i < 6; i++) hiss(t + i * .035 + Math.random() * .02, 'bandpass', rand(700, 2600), rand(300, 900), .4, rand(.05, .14), 2); water('splash', .8, { rate: .8 }); },
   whale() { water('crash', .9, { rate: .7, pan: .6, at: 0 }); water('splash', .8, { rate: .5, pan: .6 }); },
   lantern(n) { pluck(ac.currentTime, note(5 + n % 10), .11, .45); },
   boon() { const t = ac.currentTime;[0, 5, 7, 10, 12].forEach((n, i) => pluck(t + i * .08, note(3 + n), .24, 1.4)); drum(t, 55, .7, .6); },

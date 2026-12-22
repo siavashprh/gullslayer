@@ -5,7 +5,7 @@ import { pick } from './state.js';
 import { W, U, makeWaveData, slotUniforms, makeWave, makeClaws, makeSea, makeSky, makePost } from './wave.js';
 import { opt } from './settings.js';
 import { paintFuji } from './fuji.js';
-import { Surfer, Bird, Strokes, Particles, Wake, makeTorii, makeBoat, Lanterns, Fish, makeWhale } from './actors.js';
+import { Surfer, Bird, Strokes, Particles, Wake, makeTorii, makeBoat, Lanterns, Fish, makeWhale, makeFlotsam } from './actors.js';
 
 const PAL = { uDeep: 'deep', uMid: 'mid', uPale: 'pale', uFoam: 'foam', uHaze: 'haze', uSkyTop: 'top', uCloud: 'cloud', uFuji: 'fuji', uSun: 'sun' };
 THREE.ColorManagement.enabled = false;
@@ -33,6 +33,7 @@ export const birds = Array.from({ length: 13 }, () => new Bird(scene)), boss = n
 boss.set('boss'); boss.g.scale.setScalar(8.5);
 export const lanterns = new Lanterns(scene), fish = new Fish(scene), whale = makeWhale(), gates = Array.from({ length: 9 }, () => ({ g: makeTorii(), on: false })), boats = Array.from({ length: 4 }, () => ({ g: makeBoat(), on: false }));
 for (const o of [...gates, ...boats]) { o.g.visible = false; scene.add(o.g); }
+export const flotsam = Array.from({ length: 18 }, (_, i) => ({ kind: ['barrel', 'crate', 'melon'][i % 3], g: makeFlotsam(['barrel', 'crate', 'melon'][i % 3]), on: false })); for (const o of flotsam) { o.g.visible = false; scene.add(o.g); }
 whale.visible = false; scene.add(whale);
 
 export function palette(p, k) { for (const u in PAL) U[u].value.lerp(p[PAL[u]], k); for (let i = 0; i < 4; i++) { const k4 = 'xyzw'[i]; U.uMood.value[k4] += ((p.mood === i ? 1 : 0) - U.uMood.value[k4]) * k; } U.uSunP.value.x += (p.sunAt[0] - U.uSunP.value.x) * k; U.uSunP.value.y += (p.sunAt[1] - U.uSunP.value.y) * k; post.uniforms.uRain.value += (p.rain - post.uniforms.uRain.value) * k; }

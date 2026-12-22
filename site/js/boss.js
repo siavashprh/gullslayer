@@ -8,6 +8,7 @@ import { points, pop, shout, wipe, heal } from './rules.js';
 import { impact, settle } from './combat.js';
 import { untilBeat, beat } from './rhythm.js';
 import { fx } from './audio.js';
+import { breakUp, bladePlanes } from './destruct.js';
 
 const _s = V();
 export function startBoss() {
@@ -29,7 +30,7 @@ export function bossCut(dir, q, blocked) {
   if (!blocked && q) { impact(p, dir, 11 + 3 * q); fx.hit(S.chain, q); B.hp -= q === 2 ? 1.5 : 1; B.flinch = 1; B.post = Math.min(99, B.post + 4 * q); points(300 * q, '', ''); parts.burst(p, 26, 24, 2.1, 1.2, 1, V(0, 5, -S.fz * .9), 4); if (B.hp <= 0) breakGuard(); }
   else { impact(p, dir, 9); fx.clang(); S.arm = Math.max(0, S.arm - .6); parts.burst(p, 10, 22, 1.2, .5, 4, V(0, 4, -S.fz)); }
 }
-function die() { const S = G.S, B = S.B; to('dead'); S.band.on = 0; S.final = 'ready'; S.stats.won = true; points(8000, 'Albatross slain', 'boss'); shout('Gullslayer', 'One last launch'); fx.end(); parts.burst(boss.p, 90, 44, 4, 2, 1, V(0, 6, -S.fz * .9), 3); parts.burst(boss.p, 24, 34, 7, .9, 2, V(0, 0, -S.fz)); }
+function die() { const S = G.S, B = S.B; to('dead'); S.band.on = 0; S.final = 'ready'; S.stats.won = true; points(8000, 'Albatross slain', 'boss'); shout('Gullslayer', 'One last launch'); fx.end(); breakUp(boss.g, bladePlanes('side', 3), V(0, 16, -S.fz * .9), { push: 13, life: 5, spin: 1.6, at: boss.p.clone() }); boss.g.visible = false; parts.burst(boss.p, 90, 44, 4, 2, 1, V(0, 6, -S.fz * .9), 3); parts.burst(boss.p, 24, 34, 7, .9, 2, V(0, 0, -S.fz)); }
 
 const S0 = () => G.S;
 export const bossThreat = () => { const B = G.S.B; return B && B.st === 'strike' ? { red: true, p: S0().pos.clone().add(V(B.n % 2 ? 5 : -5, 7, -2)), left: B.hitAt - B.t, big: true } : null; };
@@ -37,7 +38,7 @@ export const bossThreat = () => { const B = G.S.B; return B && B.st === 'strike'
 export function bossStep(dt) {
   const S = G.S, B = S.B; if (!B) return; const p = boss.p, lip = heightAt(S.z), w = W.cur, air = S.mode === 'air' && !S.small; B.t += dt; B.age += dt; B.flinch = Math.max(0, B.flinch - dt * 4);
   let x = -w.a * .4 + Math.sin(B.age * .6) * 14, y = lip + 34 + Math.sin(B.age * .9) * 7, rz = 80, k = air ? 3 : 1.8, rear = 0, fold = 0, rate = 3.4, amp = .42, face = 0;
-  if (B.st === 'dead') { p.y -= B.t * 26 * dt; p.z -= S.fz * dt * .8; boss.g.rotation.z += dt * 1.4; boss.g.rotation.x += dt * .5; if (B.t < 4 && Math.random() < .6) parts.burst(p, 3, 26, 3, 1.4, 1, V(0, 4, -S.fz * .8), 3); boss.g.visible = B.t < 6; boss.g.position.copy(p); return; }
+  if (B.st === 'dead') { p.y -= B.t * 26 * dt; p.z -= S.fz * dt * .8; boss.g.rotation.z += dt * 1.4; boss.g.rotation.x += dt * .5; if (B.t < 4 && Math.random() < .6) parts.burst(p, 3, 26, 3, 1.4, 1, V(0, 4, -S.fz * .8), 3); boss.g.position.copy(p); return; }
   if (B.st === 'enter' && B.t > 3) to('stalk');
   if (B.st === 'recoil') { y = lip + 75; rz = 130; k = 2.4; if (B.t > 2.6) to('stalk'); }
   if (B.st === 'stun') { x = -w.a * .5; y = air ? clamp(S.y + 2, lip + 10, lip + 70) : lip + 20 + Math.sin(B.t * 5) * 2; rz = air ? 17 : 34; k = 6; rear = .5; rate = 9; amp = .2; if (B.t > 10) { to('stalk'); B.hp = Math.max(B.hp, 3); B.post = 50; pop('It recovered'); } }

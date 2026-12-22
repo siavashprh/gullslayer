@@ -5,7 +5,7 @@ import { T } from './config.js';
 import { G, V, clamp, damp, rnd, turnGap, TAU } from './state.js';
 import { W, surf, arcLen, frame, phiOfX, heightAt, curlAt } from './wave.js';
 import { hero, parts } from './world.js';
-import { points, bank, pop, wipe, heal, nextStage, canTransfer } from './rules.js';
+import { points, bank, pop, wipe, heal, nextStage, canTransfer, landOn } from './rules.js';
 import { opt } from './settings.js';
 import { fx } from './audio.js';
 import { startPhrase, endPhrase } from './rhythm.js';
@@ -156,7 +156,7 @@ export function land() {
   const clean = turnGap(S.flip, TAU) < .22 && turnGap(S.spin, TAU) < .26, heavy = hit > 47;
   S.mode = 'wave'; S.vs = vs * .9; S.fz = clamp(S.fz + (clean ? 7 : 0) - (heavy ? 10 : 0), 24, T.maxV); S.th = clamp(Math.atan2(S.vs, S.fz), -1.1, .3); S.steer = 0; S.held = G.I.jump; S.target = null; S.transfer = false; S.tuck = 0; S.compV -= clamp(hit * .22, 2, 13);
   if (S.small) { S.small = false; S.chain = 0; return; }
-  if (S.airTop > 40) points(Math.round(S.airTop) * 8, Math.round(S.airTop) + ' m air');
+  S.runCool = Math.min(S.runCool, .2); landOn(); if (S.airTop > 40) points(Math.round(S.airTop) * 8, Math.round(S.airTop) + ' m air');
   S.cleanRow = clean ? S.cleanRow + 1 : 0; S.stats.cleanRow = Math.max(S.stats.cleanRow, S.cleanRow); bank(clean, heavy); if (S.chain >= 5 && clean) hero.play('flourish', .15);
   S.chain = 0; S.shake = heavy ? .8 : .45; S.seen.land = 1; fx.land(clean); parts.burst(S.pos, heavy ? 90 : 60, 20, heavy ? 2 : 1.5, 1, 0, V(4, 12, -S.fz * .8));
 }

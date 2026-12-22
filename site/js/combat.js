@@ -3,9 +3,10 @@ import { T, STAGES } from './config.js';
 import { G, V, clamp, rnd, pick } from './state.js';
 import { W, arcLen, heightAt } from './wave.js';
 import { hero, parts, strokes, birds } from './world.js';
-import { points, pop, hurt, heal } from './rules.js';
+import { points, pop, hurt, heal, smashNear } from './rules.js';
 import { judge, notePlace, untilBeat } from './rhythm.js';
 import { fx } from './audio.js';
+import { breakUp, bladePlanes } from './destruct.js';
 import { opt, DEFLECT } from './settings.js';
 import { burst } from './marks.js';
 
@@ -24,7 +25,7 @@ export function swordStep(real, dt) {
   G.parryQ -= real;
   if (G.slashQ > 0 && S.ph) { G.slashQ = 0; if (S.cool <= 0) { const dir = aim(I); fx.slash(); if (!judge('cut', dir)) { hero.play(dir); S.cool = .16; } else if (S.cool <= 0) S.cool = .07; } }
   else if (G.slashQ > 0 && S.cool <= 0 && S.mode !== 'wipe' && S.stum <= 0 && S.final !== 'up') {
-    G.slashQ = 0; const dir = aim(I); S.cool = .2; fx.slash(); hero.play(dir); if (S.mode === 'wave') { const b = birds.filter(b => live(b) && b.st !== 'dive' && b.p.distanceTo(S.pos) < (b.st === 'stun' ? 19 : 9))[0]; if (b) cut(b, dir); }
+    G.slashQ = 0; const dir = aim(I); S.cool = .2; fx.slash(); hero.play(dir); if (S.mode === 'wave') { const b = birds.filter(b => live(b) && b.st !== 'dive' && b.p.distanceTo(S.pos) < (b.st === 'stun' ? 19 : 9))[0]; if (b) cut(b, dir); smashNear(dir); }
   }
   G.slashQ -= real;
 }
@@ -38,7 +39,7 @@ function cut(b, dir) { // on the water: low gulls, and counters after a deflect
 }
 export function blast(p) { const S = G.S; fx.boom(); S.shake = 1; S.flash = .5; parts.burst(p, 26, 30, 4, .7, 3, V(0, 0, -S.fz)); parts.burst(p, 20, 26, 3, .8, 2, V(0, 0, -S.fz)); const n = birds.filter(o => live(o) && o.st !== 'note' && o.p.distanceTo(p) < 27 * S.perk.blast).map(o => kill(o, 'side')).length; if (n) points(150 * n, n + ' caught in the blast', 'blast'); }
 export function kill(b, dir, quiet, pitch = 0, q = 1) {
-  const S = G.S; b.st = 'fall'; b.t = 0; b.v = V(rnd(-8, 8), { up: 24, down: -34, side: 7 }[dir], -S.fz * .85 + rnd(-8, 8)); S.stats.gulls++; if (!quiet) fx.hit(pitch, q);
+  const S = G.S; if (q && !quiet) { breakUp(b.b, bladePlanes(dir, q > 1 && S.flow >= 12 ? 2 : 1), V(rnd(-3, 3), rnd(3, 9), -S.fz * .82), { push: 6 + 4 * q, spin: 7, at: b.p.clone() }); b.g.visible = false; } b.st = 'fall'; b.t = 0; b.v = V(rnd(-8, 8), { up: 24, down: -34, side: 7 }[dir], -S.fz * .85 + rnd(-8, 8)); S.stats.gulls++; if (!quiet) fx.hit(pitch, q);
   parts.burst(b.p, 6 + 8 * q, 13 + 4 * q, 1.5, 1.1, 1, V(0, 4, -S.fz * .9), 5); parts.burst(b.p, 2 + 3 * q, 9 + 2 * q, 1.5 + .4 * q, .4, b.type === 'gold' ? 4 : 2, V(0, 0, -S.fz));
 }
 

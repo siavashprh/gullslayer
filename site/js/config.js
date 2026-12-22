@@ -22,16 +22,16 @@ export const T = {
 const wave = (o) => o;
 // Each stage is its own wave, reached by launching over the back of the last one.
 export const STAGES = [
-  wave({ mood: 0, name: 'Dawn swell', sub: '', a: 26, b: 23, curl: .75, len: 46, rain: 0, mus: 0, cap: 7, atk: [6.5, 9], first: 13,
+  wave({ mood: 0, sunAt: [.58, .27], name: 'Dawn swell', sub: '', a: 26, b: 23, curl: .75, len: 46, rain: 0, mus: 0, cap: 7, atk: [6.5, 9], first: 13,
     deep: '#1f3f6b', mid: '#4a7ea3', pale: '#a9c6cc', foam: '#f5ecd6', haze: '#ecdcb8', top: '#b9a981', cloud: '#e3cfa4', fuji: '#3d5b7f', sun: '#c8412b' }),
-  wave({ mood: 1, name: 'Black rain', sub: 'Helmets: hold down and slash', a: 40, b: 28, curl: 1, len: 46, rain: 1, mus: 1, cap: 9, atk: [4.5, 6.5], first: 5,
+  wave({ mood: 1, sunAt: [.62, .42], name: 'Black rain', sub: 'Helmets: hold down and slash', a: 40, b: 28, curl: 1, len: 46, rain: 1, mus: 1, cap: 9, atk: [4.5, 6.5], first: 5,
     deep: '#1a2f52', mid: '#3d6486', pale: '#8fb0ba', foam: '#efe8d6', haze: '#b9b8a8', top: '#47566a', cloud: '#7d8791', fuji: '#2c3d58', sun: '#a9a898' }),
-  wave({ mood: 2, name: 'The great wave', sub: 'Steeper. Higher.', a: 38, b: 47, curl: .85, len: 46, rain: 0, mus: 2, cap: 12, atk: [3.4, 5], first: 5,
+  wave({ mood: 2, sunAt: [.133, .372], name: 'The great wave', sub: 'Steeper. Higher.', a: 38, b: 47, curl: .85, len: 46, rain: 0, mus: 2, cap: 12, atk: [3.4, 5], first: 5,
     deep: '#183a66', mid: '#3f7ba0', pale: '#a6cbd0', foam: '#fbf2dc', haze: '#eec79a', top: '#2f5f8c', cloud: '#f3e6c9', fuji: '#a8432c', sun: '#d9502f' }),
-  wave({ mood: 3, name: 'The albatross', sub: 'Cut on the beat, where the arrow points', a: 40, b: 38, curl: .8, len: 1e9, rain: .35, mus: 3, cap: 3, atk: [9, 13], first: 12,
+  wave({ mood: 3, sunAt: [.66, .40], name: 'The albatross', sub: 'Cut on the beat, where the arrow points', a: 40, b: 38, curl: .8, len: 1e9, rain: .35, mus: 3, cap: 3, atk: [9, 13], first: 12,
     deep: '#142746', mid: '#345a80', pale: '#8fb3c2', foam: '#f3ead4', haze: '#c98f6c', top: '#1b2846', cloud: '#3c4a68', fuji: '#1d2a48', sun: '#f3e3bb' })
 ];
-export const SPACE = { mood: 3, rain: 0, deep: '#10203f', mid: '#2c4f78', pale: '#86a9bd', foam: '#f6edd8', haze: '#34416e', top: '#070c1f', cloud: '#18234a', fuji: '#141d3a', sun: '#f3e3bb' };
+export const SPACE = { mood: 3, sunAt: [.66, .40], rain: 0, deep: '#10203f', mid: '#2c4f78', pale: '#86a9bd', foam: '#f6edd8', haze: '#34416e', top: '#070c1f', cloud: '#18234a', fuji: '#141d3a', sun: '#f3e3bb' };
 
 export const RANKS = ['', 'Ripple', 'Swell', 'Breaker', 'Monster', 'Great wave'];
 
@@ -54,7 +54,7 @@ export const KINDS = [
   { id: 'open', name: 'Open water' },
   { id: 'tower', name: 'The tower', keep: 'Launch 20% higher', twist: 'Taller and steeper', col: '#e9c46a', b: 1.22, a: .92 },
   { id: 'iron', name: 'Iron tide', keep: 'Two more notes per jump', twist: 'Helmets everywhere', col: '#8d99a6', armor: 2.6 },
-  { id: 'hungry', name: 'Hungry water', keep: 'Wider timing, and deflects heal sooner', twist: 'Twice as many red rings', col: '#d1492e', atk: .5 },
+  { id: 'hungry', name: 'Hungry water', keep: 'Wider timing, and deflects heal sooner', twist: 'Twice as many red diamonds', col: '#d1492e', atk: .5 },
   { id: 'gold', name: 'Golden run', keep: 'All points up by half', twist: 'Twice the boats', col: '#f0b429', gold: 3.5, boats: 2 },
   { id: 'tube', name: 'The long barrel', keep: 'Barrels give back breath', twist: 'The roof comes down low', col: '#5fb3a1', curl: 1.7 },
   { id: 'powder', name: 'Powder keg', keep: 'Double blast, and a harder bounce from bombs', twist: 'Bombers in every flock', col: '#c2562d', bomber: 3 },

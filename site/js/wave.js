@@ -2,6 +2,7 @@
 // Forward is -Z. The wall of water is on the surfer's left (-X).
 // phi is the angle up the face: 0 = trough, PI/2 = vertical, more = overhanging lip.
 import * as THREE from 'three';
+import { fujiGLSL, FUJI } from './fuji.js';
 
 // A wave is plain data. Three are alive at once: the one being ridden, the next one
 // rising on the left, and the last one rolling away on the right.
@@ -69,7 +70,7 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 `;
 
 export const U = {
-  uShift: { value: 0 }, uStars: { value: 0 }, uMood: { value: new THREE.Vector4(1, 0, 0, 0) }, uPz: { value: 0 }, uT: { value: 0 },
+  uShift: { value: 0 }, uStars: { value: 0 }, tFuji: { value: null }, tLand: { value: null }, uSunP: { value: new THREE.Vector2(.6, .3) }, uMood: { value: new THREE.Vector4(1, 0, 0, 0) }, uPz: { value: 0 }, uT: { value: 0 },
   uDeep: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uPale: { value: new THREE.Color() },
   uFoam: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() }, uSkyTop: { value: new THREE.Color() },
   uCloud: { value: new THREE.Color() }, uFuji: { value: new THREE.Color() }, uSun: { value: new THREE.Color() },
@@ -252,8 +253,8 @@ export function makeSky() {
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), new THREE.ShaderMaterial({
     uniforms: U, side: THREE.BackSide, depthWrite: false, depthTest: false,
     vertexShader: `varying vec3 vR;void main(){vR=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position*100.,1.);gl_Position=p.xyww;}`,
-    fragmentShader: noiseGLSL + /* glsl */`
-    uniform vec3 uHaze,uSkyTop,uCloud,uFuji,uSun,uInk,uFoam;uniform float uT,uBolt,uSeed,uStars;uniform vec4 uMood;varying vec3 vR;
+    fragmentShader: noiseGLSL + fujiGLSL + /* glsl */`
+    uniform vec3 uHaze,uSkyTop,uCloud,uFuji,uSun,uInk,uFoam;uniform float uT,uBolt,uSeed,uStars;uniform vec4 uMood;uniform sampler2D tFuji,tLand;uniform vec2 uSunP;uniform vec3 uDeep;varying vec3 vR;
     float fb(vec2 p){return vn(p)*.55+vn(p*2.1+3.)*.3+vn(p*4.3+9.)*.15;}
     vec3 col;float E; // running colour, and how wide an ink line is here
     void lay(float d,vec3 c,float a){float w=max(fwidth(d),.0008);col=mix(col,uInk,(1.-smoothstep(E-w,E+w,d))*a*.75);col=mix(col,c,(1.-smoothstep(-w,w,d))*a);}
@@ -263,11 +264,11 @@ export function makeSky() {
       vec2 q=vec2(az*cos(el),el);float d=pill(q,vec2(x,y),.55+.5*s,.022+.012*s);d=min(d,pill(q,vec2(x+.42,y+.036),.36+.3*s,.018));d=min(d,pill(q,vec2(x-.5,y-.03),.3,.015));
       lay(d,mix(c,uFoam,smoothstep(y-.03,y+.05,el)),a);}}
     // iwashi-gumo: rows of small fish-scale clouds, getting bigger overhead
-    void scales(float az,float el,float a){float v=log(max(el,.03))*5.2;float row=floor(v);float sc=5.5+mod(row,3.);vec2 g=vec2(az*sc+row*.37+uT*.012,v);vec2 id=floor(g);vec2 f=fract(g)-.5;f.x+=(h21(id+5.)-.5)*.4;
-      float m=fb(vec2(az*1.4+uT*.004,el*3.2+4.));float r=mix(.05,.47,smoothstep(.42,.68,m));f.y+=f.x*f.x*.55;float d=(length(f*vec2(.62,1.25))-r)*.12;if(el>.07&&r>.08)lay(d,uFoam,a*smoothstep(.07,.13,el));}
+    void scales(float az,float el,float a){float v=log(max(el,.03))*5.2;float row=floor(v);float sc=5.5+mod(row,3.);vec2 g=vec2(az*sc+row*.37+uT*.012,v);vec2 id=floor(g);vec2 f=fract(g)-.5;f.x+=(h21(id+5.)-.5)*.16;
+      float m=fb(vec2(az*1.4+uT*.004,el*3.2+4.));float r=mix(.05,.42,smoothstep(.42,.68,m));f.y+=f.x*f.x*.7;float d=(length(f*vec2(.92,1.9))-r)*.09;if(el>.07&&r>.08)lay(d,uFoam,a*smoothstep(.07,.13,el));}
     // storm ceiling: heavy scalloped rolls hanging one behind another
     void rolls(float az,float el,float a){for(int i=0;i<4;i++){float k=float(i);float n=3.2-k*.45;float x=az*n+k*.37+uT*(.02+.012*k);float cell=floor(x);float s=h21(vec2(cell,k+9.));float u=(fract(x)-.5)*2.;
-      float base=.82-.155*k-.05*s+.03*sin(az*2.+k);float bulge=(.13+.05*s)*sqrt(max(0.,1.-u*u*.92));float d=base-bulge-el;d*=.55;
+      float base=.98-.14*k-.05*s+.03*sin(az*2.+k);float bulge=(.13+.05*s)*sqrt(max(0.,1.-u*u*.92));float d=base-bulge-el;d*=.55;
       vec3 c=mix(uCloud,uSkyTop,.75-.22*k);lay(-(-d)*1.,c,a);
       vec2 q=vec2(u*.5,(el-(base-bulge*.25))*3.2);float r=length(q),an=atan(q.y,q.x);float sp=abs(fract(r*5.5-an/6.2832-uT*.05)-.5);if(d<-.004)col=mix(col,uInk,step(sp,.05)*step(r,.30)*a*.5);}}
     float ridge(float az,float k){return .5*vn(vec2(az*3.1+k*7.,k))+.3*vn(vec2(az*7.3,k+4.))+.2*vn(vec2(az*17.,k+8.));}
@@ -277,34 +278,49 @@ export function makeSky() {
       float g=smoothstep(.12,1.15,el);
       vec3 c=mix(uHaze,uSkyTop,g*g*.9+.1*g);
       // sun
-      vec2 sp=vec2(az-.42,el-.36);float sr=length(sp);float w=fwidth(sr);
+      vec2 sp=vec2(az,el)-uSunP;float sr=length(sp);float w=fwidth(sr);
       c=mix(uSun,c,smoothstep(.135-w,.135+w,sr));
       E=.0035;col=c;float seam=1.-smoothstep(2.6,3.05,abs(az)); // hide where the angle wraps, behind the player
       float calmA=1.-uStars*.75;
       if(uMood.x>.02)mist(az,el,uMood.x*seam*calmA,uCloud);
       if(uMood.z>.02)scales(az,el,uMood.z*seam*calmA);
       if(uMood.w>.02){float ha=length(sp);for(int i=0;i<3;i++){float R=.19+.07*float(i);col=mix(col,uSun,(1.-smoothstep(.0025,.005,abs(ha-R)))*uMood.w*(.5-.13*float(i)));}mist(az+1.3,el*1.25,uMood.w*seam*calmA*.92,uCloud);}
-      // far ranges, paler with distance
-      for(int i=0;i<2;i++){float k=float(i);float hh=(.055-.02*k)*ridge(az,k)+.014*(1.-k)+.006;float out_=smoothstep(.25,.6,abs(az-.17));hh*=mix(.35,1.,out_);lay((el-hh)*.9,mix(mix(uFuji,uHaze,.62-.3*k),uHaze,1.-smoothstep(-.01,.05,el)),1.);}
-      c=col;
-      // Fuji, straight ahead and a little to the right
-      float fx=az-.17;float s=abs(fx);
-      float h=.235*exp(-s*3.9)+.012; h=min(h,.205+.004*sin(fx*160.));
-      float fe=max(fwidth(el-h),.0015);
-      float body=1.-smoothstep(h-fe,h+fe,el);
-      float ln=1.-smoothstep(h+.0035-fe,h+.0035+fe,el);
-      c=mix(c,uInk,ln*.8);
-      float cap=.135+.03*abs(fract(fx*17.+.2)-.5)*2.+.018*abs(fract(fx*41.)-.5)*2.;
-      vec3 fc=mix(uFuji,uFoam,smoothstep(cap-fe,cap+fe,el));
-      // snow running down the gullies, and tree lines at the foot
-      float gu=vn(vec2(fx*70.,el*9.));fc=mix(fc,uFoam,step(.62,gu)*smoothstep(cap-.07,cap,el)*step(el,cap));fc=mix(fc,uInk,step(.72,vn(vec2(fx*150.,el*46.)))*(1.-smoothstep(.05,.085,el))*.45);
-      fc=mix(fc,uHaze,(1.-smoothstep(.0,.07,el))*.75);
-      c=mix(c,fc,body);
-      col=c;if(uMood.y>.02)rolls(az,el,uMood.y*seam*calmA);
-      // a band of mist always crosses the mountain
-      {float d=pill(vec2(az,el),vec2(.02+.03*sin(uT*.05),.062),.2,.011);d=min(d,pill(vec2(az,el),vec2(.33+.02*sin(uT*.04+2.),.082),.13,.009));lay(d,mix(uHaze,uFoam,.45),calmA);}
-      // sails on the horizon
-      for(int i=0;i<5;i++){float k=float(i);float x=mod(h21(vec2(k,21.))*3.+uT*.0016*(1.+k*.3),3.)-1.5;float z=.014+.012*h21(vec2(k,5.));vec2 q=vec2((az-x)/z,el/z);float d=max(abs(q.x+.12*q.y)-(.55-.2*q.y),max(q.y-1.7,.25-q.y));if(el<.06)lay(d*z*.6,uFoam,1.-uStars);d=max(abs(q.x)-.8,abs(q.y-.1)-.14);if(el<.06)lay(d*z*.6,uInk,1.-uStars);}
+      if(uMood.y>.02)rolls(az,el,uMood.y*seam*calmA);
+      // ---------- Fuji-san ----------
+      float fx=az-${FUJI.az.toFixed(3)},top_=fujiTop(fx),t=clamp(el/FH,0.,1.);
+      float fw=max(fwidth(el-top_),.0009);float body=(1.-smoothstep(top_-fw,top_+fw,el))*step(abs(fx),1.74);
+      // light behind the shoulders, so the cone stands clear of the sky
+      col=mix(col,uFoam,exp(-max(0.,el-top_)*26.)*.42*(1.-body)*step(abs(fx),1.7)*(1.-uStars*.6)*(1.-uMood.y*.6)*smoothstep(1.7,.7,abs(fx)));
+      if(body>0.){
+        vec4 m=texture2D(tFuji,vec2((fx-(${FUJI.x0.toFixed(3)}))/${(FUJI.x1 - FUJI.x0).toFixed(3)},el/${FUJI.y1.toFixed(3)}));
+        // hand-wiped gradation: deep at the crown, full colour on the shoulders, dissolving toward the plain
+        vec3 dark=mix(uFuji,uInk,.62),mid=mix(uFuji,uInk,.14),light=mix(uFuji,uHaze,.34);
+        vec3 rock=mix(mix(dark,mid,smoothstep(.98,.50,t)),mix(mid,light,.35+.65*smoothstep(.95,.35,t)),m.r);
+        rock=mix(rock,mix(uFuji,uDeep,.5),smoothstep(.36,.10,t)*.55*(1.-m.r*.5));
+        float sn=mix(m.b,m.a,uMood.z);
+        vec3 snow=mix(mix(uFoam,uFuji,.36),uFoam,smoothstep(.15,.6,m.r));snow=mix(snow,uSun,.16*m.r*(1.-uMood.y));
+        vec3 f=mix(rock,snow,sn);f=mix(f,uInk,m.g*.72);
+        f=mix(f,uHaze,smoothstep(.34,.0,t)*.72);
+        float rim=(1.-smoothstep(fw,fw*2.+.0026,top_-el))*smoothstep(1.1,.3,abs(fx));f=mix(f,uInk,rim*.85);
+        // the sun catches the crest it sits behind
+        f=mix(f,uSun,exp(-length(vec2(az,el)-uSunP)*9.)*.55*(1.-uMood.y));
+        col=mix(col,f,body);
+      }
+      // cap cloud: stacked lenses that sit on the summit in a wind
+      {float a=(uMood.x*.9+uMood.w*.95)*(1.-uStars*.6);if(a>.02){vec2 q=vec2(fx-.02,el-FH);float dr=sin(uT*.07)*.02;
+        for(int i=0;i<3;i++){float k=float(i);vec2 c=q-vec2(.05*k-.03+dr*(1.+k),.020+.021*k);c.y+=c.x*c.x*1.1;float L=.17-.036*k;float xx=c.x/L;float d=abs(c.y)-.0135*sqrt(max(0.,1.-xx*xx))*(1.-.25*xx);if(abs(xx)<1.){E=.0022;lay(d,mix(mix(uCloud,uFoam,.35),uFoam,smoothstep(-.012,.008,c.y)),a);E=.0035;}}}}
+      // the country at its foot, in five ranges with mist lying between them
+      if(el<.125&&abs(az)<3.1){vec4 l=texture2D(tLand,vec2((az-(${(FUJI.x0 * 1.8).toFixed(3)}))/${((FUJI.x1 - FUJI.x0) * 1.8).toFixed(3)},max(el,0.)/.125));
+        vec3 pine=mix(vec3(.20,.36,.29),uFuji,.25+.35*uMood.w+.3*uMood.y);vec3 far=mix(mix(uHaze,uFuji,.45),pine,.25),near_=mix(pine,uInk,.35);vec3 g=mix(far,near_,smoothstep(.1,1.,l.b));g=mix(g*.80,mix(g,uHaze,.30),smoothstep(.25,.75,l.r)*(1.-l.b*.35));
+        g=mix(g,uInk,l.g*.75);g=mix(g,mix(uHaze,uFoam,.3),(1.-smoothstep(.0,.022,el))*(1.-l.b*.5)*.7);g=mix(uHaze,g,smoothstep(.0005,.010,el));col=mix(col,g,l.a);}
+      // mist: slow ribbons that cross the slopes and pool on the plain
+      {float a=1.-uStars*.7;for(int i=0;i<6;i++){float k=float(i);float s=h21(vec2(k,41.));float y=.040+.030*k+.012*s;float x=mod(s*3.+uT*(.006+.003*s)*(mod(k,2.)<.5?1.:-1.)+9.,2.6)-1.3+.12;float L=.30-.034*k,rr=.0125-.0012*k;vec2 q=vec2(az,el);
+        float d=pill(q,vec2(x,y),L,rr);d=min(d,pill(q,vec2(x+L*.55,y+rr*1.5),L*.55,rr*.85));d=min(d,pill(q,vec2(x-L*.7,y-rr*1.4),L*.5,rr*.8));
+        E=.0022;lay(d,mix(mix(uHaze,uFoam,.25),uFoam,smoothstep(y-rr*1.6,y+rr*2.,el)),a*(.96-.05*k));E=.0035;}}
+      // fishing boats under square sails, a long way off
+      E=.0011;for(int i=0;i<6;i++){float k=float(i);float x=mod(h21(vec2(k,21.))*3.+uT*.0016*(1.+k*.3),3.)-1.5;float z=.010+.012*h21(vec2(k,5.));if(abs(az-x)<z*2.&&el<.07){vec2 q=vec2((az-x)/z,el/z);
+        float hull=max(abs(q.y-.32-.16*q.x*q.x)-.13,abs(q.x)-1.15);lay(hull*z*.7,uInk,1.-uStars);
+        float sail=max(abs(q.x-.10+.05*(q.y-1.)*(q.y-1.))-.50+.05*q.y,max(q.y-2.05,.62-q.y));float pn=abs(fract(q.x*2.4)-.5);lay(sail*z*.7,mix(uFoam,mix(uFoam,uFuji,.35),step(pn,.07)),1.-uStars);}}E=.0035;
       c=col;
       // bolt
       if(uBolt>0.){

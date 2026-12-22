@@ -9,6 +9,8 @@ Run it: `npm start` (any static server pointed at `site` works too).
 |---|---|
 | `site/js/config.js` | Every tuning number, the stages, goals and sashes. Start here |
 | `site/js/wave.js` | The wave shape (shared by physics and shaders), sky, sea, ink and paper pass |
+| `site/js/fuji.js` | Fuji-san, painted into a texture once at load |
+| `site/js/marks.js` | The timing markers drawn over the game |
 | `site/js/physics.js` | Surfing, launching, flying, landing |
 | `site/js/rhythm.js` | The beat clock, phrases of gulls, and the timing judgement |
 | `site/js/combat.js` | Cuts and deflects on the water, gull behaviour, who attacks when |

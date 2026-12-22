@@ -3,15 +3,16 @@ import { T, STAGES, RANKS, GOALS, SASHES, LOOKS, KINDS } from './config.js';
 import { opt, keyName } from './settings.js';
 import { rumble } from './input.js';
 import { Bird } from './actors.js';
-import { G, V, clamp } from './state.js';
+import { G, clamp } from './state.js';
 import { heightAt, W } from './wave.js';
-import { cam, view, hero, birds } from './world.js';
+import { hero, birds } from './world.js';
 import { speed } from './physics.js';
 import { rank, canTransfer } from './rules.js';
-import { threats, deflectWindow } from './combat.js';
+import { threats } from './combat.js';
 import { bossThreat } from './boss.js';
 import { noteRings } from './rhythm.js';
-const $ = id => document.getElementById(id), shown = {}, v = V(), num = n => Math.round(n).toLocaleString('en');
+import { drawMarks } from './marks.js';
+const $ = id => document.getElementById(id), shown = {} , num = n => Math.round(n).toLocaleString('en');
 const set = (id, t) => { if (shown[id] !== t) { shown[id] = t; $(id).textContent = t; } };
 const show = (id, on) => { const k = id + '#'; if (shown[k] !== on) { shown[k] = on; $(id).hidden = !on; } };
 const again = e => { e.className = ''; void e.offsetWidth; e.className = 'go'; };
@@ -23,10 +24,9 @@ export const ui = {
   hurt() { if (opt.flash) again($('ouch')); rumble(260, 1); }
 };
 const ARROW = { up: '↑', down: '↓', side: '↔' };
-function pin(e, p, scale) { v.copy(p).project(cam); if (v.z > 1) return false; e.style.transform = `translate(${(v.x * .5 + .5) * view.w}px,${(-v.y * .5 + .5) * view.h}px) scale(${scale})`; return true; }
 
 export function hud() {
-  if (G.mode !== 'play') { $('ret').className = ''; for (const e of $('rings').children) e.style.opacity = 0; return; }
+  if (G.mode !== 'play') { drawMarks([]); return; }
   const S = G.S, B = S.B, r = rank(S), tc = document.body.classList.contains('touch'); set('score', num(S.score));
   $('combo').classList.toggle('on', r > 0); if (r) { set('rank', RANKS[r]); set('pend', num(S.pend) + ' × ' + +S.mult.toFixed(1)); $('combo').dataset.r = r; }
   const left = STAGES[S.stage].len - S.stageT; set('time', S.final ? '' : B ? num(Math.max(0, T.bossTime - B.age)) + ' s to nightfall' : left > 0 ? STAGES[S.stage].name + ', ' + Math.ceil(left) + ' s left' : 'Jump to the next wave');
@@ -40,13 +40,11 @@ export function hud() {
   const bs = S.boons.join() + S.swell; if (shown.boons !== bs) { shown.boons = bs; $('boons').innerHTML = (S.swell > 1 ? `<b>Swell × ${S.swell}</b>` : '') + S.boons.map(b => { const q = KINDS.find(k => k.id === b); return `<span style="--k:${q.col}" title="${q.keep}">${q.name.replace(/^The (.)/, (_, c) => c.toUpperCase())}</span>`; }).join(''); }
   const ru = S.run; show('run', !!ru); if (ru) { const l = ru.line.length + '|' + ru.passed; if (shown.run !== l) { shown.run = l; $('run').innerHTML = ru.line.map((_, i) => `<i class="${i < ru.passed ? 'on' : ''}"></i>`).join(''); } }
   // reticle
-  const t = S.target, e = $('ret'); e.className = t && pin(e, t.p, clamp(26 / t.p.distanceTo(S.pos), .8, 1.6)) ? 'on fin' : '';
-  // rings close exactly on the beat: blue to cut, red to deflect
-  const list = [...threats(), bossThreat(), ...noteRings()].filter(Boolean); [...$('rings').children].forEach((el, i) => { const h = list[i]; if (h && h.left < 1.5 && h.left > -.2 && pin(el, h.p, (h.big ? 1.7 : 1) * (h.note && !h.first ? .72 : 1))) { el.style.opacity = h.note && !h.first ? .5 : 1; el.firstElementChild.style.transform = `scale(${1 + Math.max(0, h.left) * 2.6})`; el.className = (h.note && !h.red ? 'cut' : '') + (Math.abs(h.left) < (h.note ? .06 : deflectWindow(S)) ? ' now' : ''); el.lastElementChild.textContent = h.arrow ? ARROW[h.arrow] : ''; } else el.style.opacity = 0; });
+  const list = [...threats(), bossThreat(), ...noteRings()].filter(h => h && h.left < 1.9 && h.left > -.2); if (S.target) list.push({ p: S.target.p, left: 0, open: true }); drawMarks(list);
   set('flow', S.flow > 2 ? 'Flow ' + S.flow : '');
   // teaching
   const D = S.seen, kn = keyName, key = tc ? { p: 'Deflect', s: 'Slash', j: 'Jump', l: 'the stick left', u: 'the stick up' } : { p: kn(opt.keys.parry) + ' or right click', s: kn(opt.keys.slash) + ' or click', j: kn(opt.keys.jump), l: '← or ' + kn(opt.keys.left), u: '↑ or ' + kn(opt.keys.up) }; let h = '';
-  const nr = list.find(h => h.note && h.first); if (nr && S.stats.notes < 9) h = (nr.red ? 'Red: ' + key.p : 'Blue: ' + key.s) + ' as the ring closes' + (nr.arrow && nr.arrow !== 'side' ? ', holding ' + ARROW[nr.arrow] : ''); else if (list.length && !nr && (S.stats.deflects < 2)) h = key.p + ' when the ring closes'; else if (S.target?.st === 'stun' && !D.counter) h = 'It is open. ' + key.s;
+  const nr = list.find(h => h.note && h.first); if (nr && S.stats.notes < 9) h = (nr.red ? 'Red diamond: ' + key.p : 'Yellow disc: ' + key.s) + ' as the ring lands' + (nr.arrow && nr.arrow !== 'side' ? ', holding ' + ARROW[nr.arrow] : ''); else if (list.length && !nr && (S.stats.deflects < 2)) h = key.p + ' as the ring lands'; else if (S.target?.st === 'stun' && !D.counter) h = 'It is open. ' + key.s;
   else if (S.final === 'ready') h = 'One last launch. Make it a big one'; else if (canTransfer() && !D.transfer && S.mode === 'wave') h = 'Hold ' + key.u + ' as you leave the lip to jump to the wave on your left';
   else if (B && B.st === 'stun') h = 'Finish it'; else if (!D.land) { if (S.mode === 'wave') h = S.phi < .55 && S.th < .4 ? 'Hold ' + key.l + ' to carve up the wave' : 'Hold ' + key.j + ', let go near the top'; else if (S.mode === 'air' && S.vy < 0 && S.y < heightAt(S.z) + 14) h = 'Let go of everything to land level'; }
   else if (S.run && !D.shrine) { h = 'Follow the lanterns through the gates'; if (S.stats.gates > 2) D.shrine = 1; }

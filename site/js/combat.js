@@ -7,6 +7,7 @@ import { points, pop, hurt, heal } from './rules.js';
 import { judge, notePlace, untilBeat } from './rhythm.js';
 import { fx } from './audio.js';
 import { opt, DEFLECT } from './settings.js';
+import { burst } from './marks.js';
 
 export const live = b => b.alive && b.st !== 'fall';
 
@@ -46,7 +47,7 @@ export function kill(b, dir, quiet, pitch = 0, q = 1) {
 export function settle(from, big) {
   const S = G.S, moved = S.mode === 'wave' && Math.abs(S.phi - from) * arcLen(S.phi, S.z) > (big ? 11 : 7.5);
   if (S.parryT > 0) {
-    S.parryT = 0; S.parryAge = 9; S.stats.deflects++; S.seen.parry = 1; S.stop = .075; S.ts = .45; S.shake = Math.max(S.shake, .45); fx.parry(big); hero.play('deflect');
+    burst(S.pos.clone().add(V(0, 5, -2)), 2, true); S.parryT = 0; S.parryAge = 9; S.stats.deflects++; S.seen.parry = 1; S.stop = .075; S.ts = .45; S.shake = Math.max(S.shake, .45); fx.parry(big); hero.play('deflect');
     const p = S.pos.clone().add(V(0, 3.2, -2.5)); parts.burst(p, 22, 30, .8, .4, 4, V(0, 3, -S.fz)); parts.burst(p, 8, 18, .9, .35, 0, V(0, 3, -S.fz)); points(160, 'Deflect', ''); if (S.mode === 'air') { S.vy = Math.max(S.vy, 7); S.arm = Math.min(T.arm + S.perk.arm, S.arm + 1); } return 'deflect';
   }
   if (moved || S.safe > 0) { if (moved) points(120, 'Slipped it', 'slip'); return 'miss'; }
@@ -94,4 +95,4 @@ function director(dt) {
   if (S.stage >= 2 && !S.B && Math.random() < .45) { const o = pick(birds.filter(o => o !== b && live(o) && o.st === 'fly' && o.type !== 'gold')); if (o) attack(o, .55); }
 }
 function attack(b, wait) { const S = G.S; b.st = 'tell'; b.t = 0; b.side = Math.random() < .5 ? -1 : 1; b.dur = untilBeat(T.tell - S.stage * .08 + T.dive + wait) - T.dive; fx.tell(); S.seen.attack = 1; }
-export const threats = () => birds.filter(b => b.alive && (b.st === 'tell' || b.st === 'dive')).map(b => ({ p: b.p, left: (b.st === 'tell' ? b.dur - b.t + T.dive : T.dive - b.t) }));
+export const threats = () => birds.filter(b => b.alive && (b.st === 'tell' || b.st === 'dive')).map(b => ({ red: true, p: G.S.pos.clone().add(V(b.side * 4.5, 6, -2)), left: (b.st === 'tell' ? b.dur - b.t + T.dive : T.dive - b.t) }));

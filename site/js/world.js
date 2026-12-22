@@ -4,6 +4,7 @@ import { STAGES, SPACE, KINDS } from './config.js';
 import { pick } from './state.js';
 import { W, U, makeWaveData, slotUniforms, makeWave, makeClaws, makeSea, makeSky, makePost } from './wave.js';
 import { opt } from './settings.js';
+import { paintFuji } from './fuji.js';
 import { Surfer, Bird, Strokes, Particles, Wake, makeTorii, makeBoat, Lanterns, Fish, makeWhale } from './actors.js';
 
 const PAL = { uDeep: 'deep', uMid: 'mid', uPale: 'pale', uFoam: 'foam', uHaze: 'haze', uSkyTop: 'top', uCloud: 'cloud', uFuji: 'fuji', uSun: 'sun' };
@@ -13,7 +14,7 @@ for (const s of [...STAGES, SPACE]) for (const k of Object.values(PAL)) s[k] = n
 let R;
 try { R = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: false, powerPreference: 'high-performance' }); }
 catch (e) { document.getElementById('nogl').hidden = false; document.getElementById('load').hidden = true; throw e; }
-R.outputColorSpace = THREE.LinearSRGBColorSpace; R.autoClear = false;
+R.outputColorSpace = THREE.LinearSRGBColorSpace; R.autoClear = false; paintFuji(R, U);
 
 export const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .5, 3000), post = makePost();
 const detail = () => { const d = devicePixelRatio || 1; return opt.picture === 'sharp' ? Math.min(d, 2) : opt.picture === 'fast' ? Math.min(d, 1) * .7 : Math.min(d, 1.5); };
@@ -34,7 +35,7 @@ export const lanterns = new Lanterns(scene), fish = new Fish(scene), whale = mak
 for (const o of [...gates, ...boats]) { o.g.visible = false; scene.add(o.g); }
 whale.visible = false; scene.add(whale);
 
-export function palette(p, k) { for (const u in PAL) U[u].value.lerp(p[PAL[u]], k); for (let i = 0; i < 4; i++) { const k4 = 'xyzw'[i]; U.uMood.value[k4] += ((p.mood === i ? 1 : 0) - U.uMood.value[k4]) * k; } post.uniforms.uRain.value += (p.rain - post.uniforms.uRain.value) * k; }
+export function palette(p, k) { for (const u in PAL) U[u].value.lerp(p[PAL[u]], k); for (let i = 0; i < 4; i++) { const k4 = 'xyzw'[i]; U.uMood.value[k4] += ((p.mood === i ? 1 : 0) - U.uMood.value[k4]) * k; } U.uSunP.value.x += (p.sunAt[0] - U.uSunP.value.x) * k; U.uSunP.value.y += (p.sunAt[1] - U.uSunP.value.y) * k; post.uniforms.uRain.value += (p.rain - post.uniforms.uRain.value) * k; }
 
 // ---------- the three waves ----------
 let seed = 0; const cfg = i => STAGES[Math.min(i, STAGES.length - 1)];

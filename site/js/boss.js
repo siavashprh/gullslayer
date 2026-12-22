@@ -31,7 +31,8 @@ export function bossCut(dir, q, blocked) {
 }
 function die() { const S = G.S, B = S.B; to('dead'); S.band.on = 0; S.final = 'ready'; S.stats.won = true; points(8000, 'Albatross slain', 'boss'); shout('Gullslayer', 'One last launch'); fx.end(); parts.burst(boss.p, 90, 44, 4, 2, 1, V(0, 6, -S.fz * .9), 3); parts.burst(boss.p, 24, 34, 7, .9, 2, V(0, 0, -S.fz)); }
 
-export const bossThreat = () => { const B = G.S.B; return B && B.st === 'strike' ? { p: boss.p, left: B.hitAt - B.t, big: true } : null; };
+const S0 = () => G.S;
+export const bossThreat = () => { const B = G.S.B; return B && B.st === 'strike' ? { red: true, p: S0().pos.clone().add(V(B.n % 2 ? 5 : -5, 7, -2)), left: B.hitAt - B.t, big: true } : null; };
 
 export function bossStep(dt) {
   const S = G.S, B = S.B; if (!B) return; const p = boss.p, lip = heightAt(S.z), w = W.cur, air = S.mode === 'air' && !S.small; B.t += dt; B.age += dt; B.flinch = Math.max(0, B.flinch - dt * 4);

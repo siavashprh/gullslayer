@@ -12,6 +12,7 @@ import { opt, DEFLECT } from './settings.js';
 import { fx, beatNow, tempo } from './audio.js';
 import { ui } from './hud.js';
 import { rumble } from './input.js';
+import { burst } from './marks.js';
 
 // ---------- the clock ----------
 export const beat = { pos: 0, spb: .577 }; // position in quarter notes, as the player hears it
@@ -37,17 +38,17 @@ function feed() {
   while (p.notes.length < Math.min(3, Math.ceil(S.arm))) {
     const big = bossOpen(), stun = big && S.B.st === 'stun'; let b = boss;
     if (!big) { b = birds.filter(b => live(b) && b.st === 'fly').sort((a, b) => a.p.distanceToSquared(S.pos) - b.p.distanceToSquared(S.pos))[0] || birds.find(b => !b.alive); if (!b) return; if (!b.alive) S.spawn(b); b.st = 'note'; b.t = 0; if (b.type === 'bomber' && s < 1) b.set('gull'); }
-    const sideways = p.notes.length || p.hits ? pick([-.6, -.3, .3, .6]) : 0, first = !p.hits && !p.notes.length;
+    p.side = -(p.side || pick([-1, 1])); const at = V(p.side * rnd(5.2, 7.6), rnd(3.4, 7.2), -3), first = !p.hits && !p.notes.length;
     const redOdds = first || stun ? 0 : big ? [0, .34, .24, .14][S.B.life] : (s ? .1 + .05 * s : S.stats.notes > 10 ? .1 : 0) * (W.cur.kind.atk ? 2.2 : 1), red = b.type !== 'gold' && b.type !== 'bomber' && Math.random() < redOdds;
     const dir = red || stun ? null : big ? pick(['side', 'up', 'down']) : b.type === 'armor' ? 'down' : s && Math.random() < .3 ? pick(['up', 'down']) : null;
-    const n = { beat: p.next, b, boss: big, red, dir, v: V(sideways, rnd(.12, .5), -1).normalize() }; if (!big) { b.n = n; b.from = b.p.clone().sub(S.pos); b.born = left(n); } p.notes.push(n);
+    const n = { beat: p.next, b, boss: big, red, dir, at, v: V(p.side * rnd(.1, .4), rnd(.05, .3), -1).normalize() }; if (!big) { b.n = n; b.from = b.p.clone().sub(S.pos); b.born = left(n); } p.notes.push(n);
     if (!p.pat.length) p.pat = [...pick(T.patterns[Math.min(s, 3)])]; p.next += p.pat.shift();
   }
 }
 export const left = n => (n.beat - beat.pos) * beat.spb;
 // where a gull sits: it closes on the surfer as its beat comes, whatever else is going on
 export function notePlace(b, out) {
-  const S = G.S, r = left(b.n), d = Math.max(-2, 3.4 + r * 19), lead = clamp((b.born - r) / .45, 0, 1), e = lead * lead * (3 - 2 * lead); out.copy(S.pos).addScaledVector(b.n.v, d); out.y += 2; _p.copy(S.pos).add(b.from); return out.lerpVectors(_p, _o.copy(out), e);
+  const S = G.S, r = left(b.n), d = Math.max(-3, r * 21), lead = clamp((b.born - r) / .45, 0, 1), e = lead * lead * (3 - 2 * lead); out.copy(S.pos).add(b.n.at).addScaledVector(b.n.v, d); _p.copy(S.pos).add(b.from); return out.lerpVectors(_p, _o.copy(out), e);
 }
 const _p = V(), _o = V();
 export function phraseStep() {
@@ -74,7 +75,7 @@ function stumble(n, hit) { const S = G.S; S.flow = 0; if (S.ph) S.ph.miss++; rel
 
 function answer(n, dir, q, word, note) {
   const S = G.S, p = S.ph, b = n.b, at = b.p.clone(), k = S.chain; p.hits++; if (q === 2) p.perfect++; if (q) S.flow++; else { S.flow = 0; p.miss++; } S.stats.flow = Math.max(S.stats.flow, S.flow); S.stats.perfects += q === 2 ? 1 : 0; S.seen.slash = 1; S.chain++; S.stats.chain = Math.max(S.stats.chain, S.chain);
-  ui.judge(word + (note ? ', ' + note : ''), ['bad', 'good', 'perfect'][q]); const worth = [.4, 1, 1.8][q] * (1 + Math.min(S.flow, 20) * .05); S.mult = Math.min(12, S.mult + [0, .3, .6][q]); rumble(q === 2 ? 70 : 35, .3 + .3 * q);
+  burst(strikeAt(n), q, n.red); ui.judge(word + (note ? ', ' + note : ''), ['bad', 'good', 'perfect'][q]); const worth = [.4, 1, 1.8][q] * (1 + Math.min(S.flow, 20) * .05); S.mult = Math.min(12, S.mult + [0, .3, .6][q]); rumble(q === 2 ? 70 : 35, .3 + .3 * q);
   // height: enough to reach the next beat, plus a little less lift each time
   const gap = p.notes[0] ? left(p.notes[0]) : .55, spent = Math.min(7, T.arm + S.perk.arm - Math.ceil(S.arm)); S.arm = Math.max(0, S.arm - [1.7, 1.1, .85][q]); const vy = T.airG * gap / 2 + LIFT[Math.max(0, spent)] + [-6, -1, 1][q]; S.vy = Math.max(vy, Math.min(S.vy, 30 - spent * 4));
   S.stop = [.015, .03, .055][q]; S.ts = Math.min(S.ts, [1, .9, .78][q]); S.shake = Math.max(S.shake, [.1, .22, .38][q]); S.punch = .16; if (q === 2) { S.flash = Math.max(S.flash, .1); fx.perfect(S.flow); }
@@ -82,11 +83,13 @@ function answer(n, dir, q, word, note) {
     S.stats.deflects++; S.seen.parry = 1; fx.parry(n.boss); hero.play('deflect'); parts.burst(at, 20, 28, .8, .4, 4, V(0, 3, -S.fz)); points(200 * worth, '', ''); if (n.boss) bossDeflect(q); else { kill(b, 'up', true); if (q === 2 && ++S.focus >= S.perk.heal) { S.focus = 0; heal(); } }
   } else if (n.boss) { hero.play(S.B.st === 'stun' ? 'thrust' : dir, 0, .24); S.x += (at.x - S.x) * .2; bossCut(dir, q, word === 'Blocked'); }
   else {
-    hero.play(dir, 0, .24); S.x += (at.x - S.x) * .35; S.y += (at.y - 2 - S.y) * .25; strokes.add(at, dir, [5, 7, 10.5][q], -S.fz);
+    hero.play(dir, 0, .24); S.x += (at.x - S.x) * .4; S.y += (at.y - 3 - S.y) * .3; strokes.add(at, dir, [5, 7, 10.5][q], -S.fz);
     if (!q && b.type === 'armor' && b.hp > 1) { b.hp = 1; b.helm.visible = false; fx.clang(); release(n); points(40, '', ''); }
     else { const type = b.type; kill(b, dir, false, k, q); points({ gull: 100, armor: 260, bomber: 220, gold: 900 }[type] * worth, type === 'gold' ? 'Golden gull' : type === 'armor' && q ? 'Helmet splitter' : '', ''); if (type === 'gold') { S.stats.gold++; S.arm = Math.min(T.arm + S.perk.arm, S.arm + 2); heal(); } if (type === 'bomber') { S.vy = S.perk.blast > 1 ? 34 : 24; blast(at); } }
   }
   if (S.chain >= 16) S.arm = 0; // every phrase ends
   if (S.arm <= 0) pop('Arms spent. Land it', 1);
 }
-export const noteRings = () => (G.S.ph?.notes || []).map((n, i) => ({ p: n.b.p, left: left(n) + opt.offset / 1000, note: true, red: n.red, big: n.boss, arrow: n.dir, first: !i }));
+// where the marker stands. The boss is its own marker.
+const strikeAt = n => n.boss ? n.b.p.clone().add(V(0, 0, 0)) : G.S.pos.clone().add(n.at);
+export const noteRings = () => (G.S.ph?.notes || []).map((n, i) => ({ p: strikeAt(n), left: left(n) + opt.offset / 1000, note: true, red: n.red, big: n.boss, arrow: n.dir, first: !i }));

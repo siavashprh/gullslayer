@@ -2,11 +2,12 @@
 import { T, STAGES } from './config.js';
 import { G, V, clamp, rnd, pick } from './state.js';
 import { W, arcLen, heightAt } from './wave.js';
-import { hero, parts, strokes, birds } from './world.js';
+import { hero, parts, strokes, birds, kois } from './world.js';
 import { points, pop, hurt, heal, smashNear } from './rules.js';
 import { judge, notePlace, untilBeat } from './rhythm.js';
 import { fx } from './audio.js';
 import { breakUp, bladePlanes } from './destruct.js';
+import { cutArm, takoBusy } from './tako.js';
 import { opt, DEFLECT } from './settings.js';
 import { burst } from './marks.js';
 
@@ -26,7 +27,7 @@ export function swordStep(real, dt) {
   G.parryQ -= real;
   if (G.slashQ > 0 && S.ph) { G.slashQ = 0; if (S.cool <= 0) { const dir = aim(I); fx.slash(); if (!judge('cut', dir)) { hero.play(dir); S.cool = .16; } else if (S.cool <= 0) S.cool = .07; } }
   else if (G.slashQ > 0 && S.cool <= 0 && S.mode !== 'wipe' && S.stum <= 0 && S.final !== 'up') {
-    G.slashQ = 0; const dir = aim(I); S.cool = .2; fx.slash(); hero.play(dir); if (S.mode === 'wave') { const b = birds.filter(b => live(b) && b.st !== 'dive' && b.p.distanceTo(S.pos) < (b.st === 'stun' ? 19 : 9))[0]; if (b) cut(b, dir); smashNear(dir); }
+    G.slashQ = 0; const dir = aim(I); S.cool = .2; fx.slash(); hero.play(dir); if (S.mode === 'wave' && !cutArm(dir)) { const b = birds.filter(b => live(b) && b.st !== 'dive' && b.p.distanceTo(S.pos) < (b.st === 'stun' ? 19 : 9))[0]; if (b) cut(b, dir); smashNear(dir); }
   }
   G.slashQ -= real;
 }
@@ -64,7 +65,9 @@ export function spawn(b) {
   else b.home = { x: rnd(-a * 1.1, a * .4), y: top + rnd(9, 45), rz: rnd(45, 120) };
   b.p.set(b.home.x + rnd(-40, 40), b.home.y + rnd(20, 45), S.z - rnd(110, 190));
 }
+export function moveKoi() { const S = G.S; for (const k of kois) if (k.alive) { if (!S.ph || k.st !== 'note') { k.alive = false; k.g.visible = false; continue; } notePlace(k, k.p); k.place(k.n.v, S.time); } }
 export function moveBirds(dt) {
+  moveKoi();
   const S = G.S, cap = S.final ? 0 : S.B ? 5 : Math.round(STAGES[S.stage].cap * (W.cur.kind.cap || 1)); director(dt);
   birds.forEach((b, i) => {
     if (!b.alive) { b.wait = (b.wait ?? 0) - dt; if (i < cap && b.wait <= 0) spawn(b); return; }
@@ -92,7 +95,7 @@ export function moveBirds(dt) {
 // Decides who attacks, and when. Never crowds the player.
 function director(dt) {
   const S = G.S, c = STAGES[S.stage]; if (G.mode === 'title' && S.time < 6 || S.final || S.mode === 'wipe' || S.transfer) return; S.atkT -= dt; if (S.atkT > 0 || S.safe > 0) return;
-  const busy = birds.filter(b => b.alive && (b.st === 'tell' || b.st === 'dive')).length; if (busy || S.B && S.B.st !== 'stalk') { S.atkT = .4; return; }
+  if (takoBusy()) { S.atkT = 2; return; } const busy = birds.filter(b => b.alive && (b.st === 'tell' || b.st === 'dive')).length; if (busy || S.B && S.B.st !== 'stalk') { S.atkT = .4; return; }
   if (S.mode === 'air') { S.atkT = .5; return; } // in the air, attacks are part of the phrase
   const b = pick(birds.filter(b => live(b) && b.st === 'fly' && b.type !== 'gold')); if (!b) return; attack(b, 0); S.atkT = rnd(...c.atk) * (W.cur.kind.atk || 1) * S.gap;
   if (S.stage >= 2 && !S.B && Math.random() < .45) { const o = pick(birds.filter(o => o !== b && live(o) && o.st === 'fly' && o.type !== 'gold')); if (o) attack(o, .55); }

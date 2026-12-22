@@ -389,3 +389,16 @@ export function makeFlotsam(kind) {
   else { add(g, new THREE.SphereGeometry(1.15, 16, 12), '#3f7a4c', 0, .6, 0); for (let i = 0; i < 6; i++) { const r = add(g, new THREE.TorusGeometry(1.16, .06, 4, 20), '#24482f', 0, .6, 0); r.rotation.y = i * Math.PI / 6; } }
   g.scale.setScalar(1.25); return g;
 }
+
+// ---------- koinobori: a carp streamer, sliced lengthwise with a held blade ----------
+export class Koi {
+  constructor(scene) {
+    this.g = this.b = new THREE.Group(); scene.add(this.g); const n = 14, m = 12, P = [], I = [], r = t => .25 + .95 * Math.sin(Math.min(1, t * 2.2 + .25) * Math.PI / 2) * (1 - t * .55);
+    this.mats = [ink(C.red, THREE.DoubleSide), ink(C.cream, THREE.DoubleSide), ink(C.indigo, THREE.DoubleSide)]; const L = this.L = 13;
+    for (let i = 0; i < n; i++) { const p = [], q = []; for (const k of [i, i + 1]) for (let j = 0; j < m; j++) { const a = j / m * Math.PI * 2, R = r(k / n); p.push(Math.cos(a) * R, Math.sin(a) * R * 1.15, k / n * L); } for (let j = 0; j < m; j++) { const a = j, b = (j + 1) % m; q.push(a, b, a + m, b, b + m, a + m); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(q); g.computeVertexNormals(); const k = new THREE.Mesh(g, this.mats[i < 2 ? 1 : i % 3 === 1 ? 1 : i > 10 ? 2 : 0]); this.g.add(k); }
+    for (const s of [-1, 1]) { add(this.g, new THREE.SphereGeometry(.42, 10, 8), C.cream, s * .8, .35, 1.3).scale.x = .4; add(this.g, new THREE.SphereGeometry(.2, 8, 6), C.dark, s * .95, .35, 1.25).scale.x = .4; const f = add(this.g, new THREE.ConeGeometry(.7, 2.2, 3), C.indigo, s * 1.35, -.5, 4.2); f.scale.x = .15; f.rotation.set(1.9, 0, s * .5); }
+    const mouth = add(this.g, new THREE.TorusGeometry(.55, .13, 6, 14), C.dark, 0, 0, 0); mouth.scale.y = 1.15; for (const s of [-1, 1]) { const t = add(this.g, new THREE.ConeGeometry(1.2, 3.2, 3), C.indigo, 0, s * .9, L + .8); t.scale.x = .12; t.rotation.x = -Math.PI / 2 + s * .5; }
+    this.type = 'koi'; this.p = V(); this.alive = false; this.hp = 1; this.g.visible = false; this.st = 'gone'; this.ph = Math.random() * 6;
+  }
+  place(dir, t) { this.g.position.copy(this.p); _d.copy(this.p).add(dir); this.g.lookAt(_d); this.g.rotateZ(Math.sin(t * 5 + this.ph) * .14); this.g.rotateY(Math.sin(t * 7 + this.ph) * .06); this.g.scale.setScalar(1.25); }
+}

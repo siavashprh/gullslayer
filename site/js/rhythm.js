@@ -3,7 +3,8 @@
 import { T, STAGES } from './config.js';
 import { G, V, clamp, rnd, pick } from './state.js';
 import { W, heightAt } from './wave.js';
-import { hero, parts, strokes, birds, boss } from './world.js';
+import { hero, parts, strokes, birds, boss, kois } from './world.js';
+import { breakUp } from './destruct.js';
 import { points, pop, hurt, heal } from './rules.js';
 import { kill, blast, live } from './combat.js';
 import { bossCut, bossOpen, bossDeflect } from './boss.js';
@@ -33,33 +34,36 @@ const windows = () => { const S = G.S, k = DEFLECT[opt.deflect] * S.perk.window 
 const LIFT = [6, 5, 3, 1, -1, -3, -4, -6]; // the first cuts throw you up, the last ones let you down
 export function startPhrase() { const S = G.S; S.ph = { notes: [], next: Math.ceil(beat.pos + .7 / beat.spb), pat: [], hits: 0, perfect: 0, miss: 0 }; for (const b of birds) if (b.alive && (b.st === 'tell' || b.st === 'dive')) { b.st = 'fly'; b.home = { x: b.p.x, y: b.p.y + 12, rz: 40 }; } feed(); }
 export function endPhrase(quiet) {
-  const S = G.S, p = S.ph; if (!p) return; S.ph = null; for (const n of p.notes) release(n);
+  const S = G.S, p = S.ph; if (!p) return; if (p.hold) letGo(p, true); S.ph = null; for (const n of p.notes) release(n);
   if (!quiet && p.hits >= 5 && !p.miss) { const all = p.perfect === p.hits; points(all ? 2500 : 900, all ? 'Perfect phrase' : 'Full phrase', ''); if (all) { S.stats.phrases++; heal(); } }
 }
-function release(n) { const b = n.b; if (!n.boss && b.st === 'note') { b.st = 'fly'; b.t = 0; b.home = { x: b.p.x + rnd(-15, 15), y: b.p.y + 14, rz: 50 }; } }
+function release(n) { const b = n.b; if (n.hold) { b.alive = false; b.st = 'gone'; b.g.visible = false; return; } if (!n.boss && b.st === 'note') { b.st = 'fly'; b.t = 0; b.home = { x: b.p.x + rnd(-15, 15), y: b.p.y + 14, rz: 50 }; } }
 function feed() {
   const S = G.S, p = S.ph, s = S.stage;
   while (p.notes.length < Math.min(3, Math.ceil(S.arm))) {
     const big = bossOpen(), stun = big && S.B.st === 'stun'; let b = boss;
-    if (!big) { b = birds.filter(b => live(b) && b.st === 'fly').sort((a, b) => a.p.distanceToSquared(S.pos) - b.p.distanceToSquared(S.pos))[0] || birds.find(b => !b.alive); if (!b) return; if (!b.alive) S.spawn(b); b.st = 'note'; b.t = 0; if (b.type === 'bomber' && s < 1) b.set('gull'); }
+    // now and then a carp streamer: a long note, held
+    const koi = !big && s >= 1 && p.hits + p.notes.length > 1 && Math.random() < .13 && Math.ceil(S.arm) - p.notes.length > 1 && kois.find(k => !k.alive);
+    if (koi) { b = koi; b.alive = true; b.st = 'note'; b.g.visible = true; b.p.copy(S.pos).add(V(rnd(-20, 20), 30, -120)); } else if (!big) { b = birds.filter(b => live(b) && b.st === 'fly').sort((a, b) => a.p.distanceToSquared(S.pos) - b.p.distanceToSquared(S.pos))[0] || birds.find(b => !b.alive); if (!b) return; if (!b.alive) S.spawn(b); b.st = 'note'; b.t = 0; if (b.type === 'bomber' && s < 1) b.set('gull'); }
     p.side = -(p.side || pick([-1, 1])); const at = V(p.side * rnd(5.2, 7.6), rnd(3.4, 7.2), -3), first = !p.hits && !p.notes.length;
-    const redOdds = first || stun ? 0 : big ? [0, .34, .24, .14][S.B.life] : (s ? .1 + .05 * s : S.stats.notes > 10 ? .1 : 0) * (W.cur.kind.atk ? 2.2 : 1), red = b.type !== 'gold' && b.type !== 'bomber' && Math.random() < redOdds;
-    const dir = red || stun ? null : big ? pick(['side', 'up', 'down']) : b.type === 'armor' ? 'down' : s && Math.random() < .3 ? pick(['up', 'down']) : null;
-    const n = { beat: p.next, b, boss: big, red, dir, at, v: V(p.side * rnd(.1, .4), rnd(.05, .3), -1).normalize() }; if (!big) { b.n = n; b.from = b.p.clone().sub(S.pos); b.born = left(n); } p.notes.push(n);
-    if (!p.pat.length) p.pat = [...pick(T.patterns[Math.min(s, 3)])]; p.next += p.pat.shift();
+    const redOdds = first || stun ? 0 : big ? [0, .34, .24, .14][S.B.life] : (s ? .1 + .05 * s : S.stats.notes > 10 ? .1 : 0) * (W.cur.kind.atk ? 2.2 : 1), red = !koi && b.type !== 'gold' && b.type !== 'bomber' && Math.random() < redOdds;
+    const dir = red || stun || koi ? null : big ? pick(['side', 'up', 'down']) : b.type === 'armor' ? 'down' : s && Math.random() < .3 ? pick(['up', 'down']) : null;
+    const n = { beat: p.next, hold: koi ? pick([1.5, 2]) : 0, b, boss: big, red, dir, at, v: koi ? V(p.side * .95, .22, -.55).normalize() : V(p.side * rnd(.1, .4), rnd(.05, .3), -1).normalize() }; if (!big) { b.n = n; b.from = b.p.clone().sub(S.pos); b.born = left(n); } p.notes.push(n);
+    if (koi) p.next += n.hold; if (!p.pat.length) p.pat = [...pick(T.patterns[Math.min(s, 3)])]; p.next += p.pat.shift();
   }
 }
 export const left = n => (n.beat - beat.pos) * beat.spb;
 // where a gull sits: it closes on the surfer as its beat comes, whatever else is going on
 export function notePlace(b, out) {
-  const S = G.S, r = left(b.n), d = Math.max(-3, r * 21), lead = clamp((b.born - r) / .45, 0, 1), e = lead * lead * (3 - 2 * lead); out.copy(S.pos).add(b.n.at).addScaledVector(b.n.v, d); _p.copy(S.pos).add(b.from); return out.lerpVectors(_p, _o.copy(out), e);
+  const S = G.S, r = left(b.n), d = b.n.hold && r < 0 ? Math.max(-15, r / (b.n.hold * beat.spb) * 14) : Math.max(-3, r * 21), lead = clamp((b.born - r) / .45, 0, 1), e = lead * lead * (3 - 2 * lead); out.copy(S.pos).add(b.n.at).addScaledVector(b.n.v, d); _p.copy(S.pos).add(b.from); return out.lerpVectors(_p, _o.copy(out), e);
 }
 const _p = V(), _o = V();
 export function phraseStep() {
   const S = G.S, p = S.ph; if (!p) return; if (S.mode !== 'air' || S.final === 'up') return endPhrase();
+  if (p.hold) holdStep(p); if (!S.ph) return;
   for (const n of [...p.notes]) if (n.boss && !bossOpen() || !n.boss && n.b.st !== 'note') { p.notes.splice(p.notes.indexOf(n), 1); }
   while (p.notes[0] && left(p.notes[0]) < -windows().clip) missed(p.notes.shift()); if (!S.ph) return;
-  if (S.arm > 0) { if (p.next < beat.pos + .3 / beat.spb) p.next = Math.ceil(beat.pos + .45 / beat.spb); feed(); } else if (!p.notes.length) return endPhrase();
+  if (p.hold) return; if (S.arm > 0) { if (p.next < beat.pos + .3 / beat.spb) p.next = Math.ceil(beat.pos + .45 / beat.spb); feed(); } else if (!p.notes.length) return endPhrase();
   // stop calling once the water is too close to answer
   const n = p.notes[0]; if (n) { const t = Math.max(0, left(n)), y = S.y + S.vy * t - T.airG * t * t / 2, x = S.transfer ? W.left : W.cur; if (y < (S.transfer ? x.b * .6 : surfaceY(S.x, S.z)) + 9 && S.vy < 4) endPhrase(); }
 }
@@ -67,11 +71,23 @@ export function phraseStep() {
 // ---------- judging ----------
 // kind is 'cut' or 'parry'. Returns false if there was nothing to answer.
 export function judge(kind, dir) {
-  const S = G.S, p = S.ph, n = p?.notes[0]; if (!n) return false; const w = windows(), err = -left(n) - opt.offset / 1000, a = Math.abs(err);
+  const S = G.S, p = S.ph, n = p?.notes[0]; if (p?.hold) return true; if (!n) return false; const w = windows(), err = -left(n) - opt.offset / 1000, a = Math.abs(err);
   if (err < -w.clip) { if (left(n) > beat.spb * 1.4) return false; early(); return true; }
   if (a > w.clip) return false; p.notes.shift(); S.stats.notes++; const q = a <= w.perfect ? 2 : a <= w.good ? 1 : 0;
   if (n.red !== (kind === 'parry')) { if (n.red) { fx.clang(); ui.judge('Deflect the red ones', 'bad'); stumble(n, true); } else missed(n); return true; }
+  if (n.hold) { p.hold = Object.assign(n, { q, end: n.beat + n.hold }); hero.play('thrust', 0, .2); fx.hit(S.chain, q); ui.judge('Hold', 'good'); burst(strikeAt(n), 1, false); return true; }
   const wrong = n.dir && kind === 'cut' && dir !== n.dir; answer(n, dir, wrong ? 0 : q, wrong ? (n.boss ? 'Blocked' : 'Wrong cut') : ['Clipped', 'Good', 'Perfect'][q], q || wrong ? '' : err < 0 ? 'early' : 'late'); return true;
+}
+// a held cut: ride along the streamer, and let go as the ring runs out
+function holdStep(p) {
+  const S = G.S, n = p.hold, togo = (n.end - beat.pos) * beat.spb, w = windows(); S.vy = Math.max(S.vy, T.airG * .02 + 1.5); S.punch = .05; G.slashQ = 0;
+  const at = strikeAt(n); if (Math.random() < .7) { parts.burst(at, 2, 16, 1.3, .5, Math.random() < .5 ? 3 : 0, V(0, 5, -S.fz)); fx.rip(); } hero.g.position.y += Math.sin(performance.now() * .06) * .06;
+  if (!G.hold) letGo(p, false, togo + opt.offset / 1000); else if (togo < -w.good) letGo(p, false, 0, true);
+}
+function letGo(p, cancel, togo = 0, late) {
+  const S = G.S, n = p.hold, w = windows(), a = Math.abs(togo); p.hold = null; if (cancel) return release(n); const q = late ? 1 : a <= w.perfect * 1.3 ? n.q : a <= w.clip * 1.3 ? Math.min(n.q, 1) : 0;
+  if (q) { breakUp(n.b.g, [[V(.08, 1, 0).applyQuaternion(n.b.g.quaternion).normalize(), 0]], V(0, 10, -S.fz * .8), { push: 9, flesh: 'paper', life: 2.6, spin: 2.2, at: n.b.p.clone() }); S.stats.koi++; } points(q ? 500 : 100, q ? 'Streamer split' : '', '');
+  n.dir = null; n.hold = 0; n.koi = true; n.b.alive = false; n.b.st = 'gone'; n.b.g.visible = false; answer(n, 'up', q, q ? ['', 'Good', 'Perfect'][q] : 'Let go too soon', '');
 }
 function early() { const S = G.S; S.cool = .27; S.flow = 0; S.ph.miss++; S.arm = Math.max(.01, S.arm - .5); ui.judge('Too early', 'bad'); fx.dull(); }
 function missed(n) { ui.judge('Missed', 'bad'); fx.dull(); stumble(n, n.red); }
@@ -89,7 +105,8 @@ function answer(n, dir, q, word, note) {
   } else if (n.boss) { hero.play(S.B.st === 'stun' ? 'thrust' : dir, 0, .24); S.x += (at.x - S.x) * .2; bossCut(dir, q, word === 'Blocked'); }
   else {
     hero.play(dir, 0, .24); S.x += (at.x - S.x) * .4; S.y += (at.y - 3 - S.y) * .3; strokes.add(at, dir, [5, 7, 10.5][q], -S.fz);
-    if (!q && b.type === 'armor' && b.hp > 1) { b.hp = 1; b.helm.visible = false; fx.clang(); release(n); points(40, '', ''); }
+    if (n.koi) { fx.hit(k, q); fx.sheathe && q === 2 && fx.perfect(S.flow); }
+    else if (!q && b.type === 'armor' && b.hp > 1) { b.hp = 1; b.helm.visible = false; fx.clang(); release(n); points(40, '', ''); }
     else { const type = b.type; kill(b, dir, false, k, q); points({ gull: 100, armor: 260, bomber: 220, gold: 900 }[type] * worth, type === 'gold' ? 'Golden gull' : type === 'armor' && q ? 'Helmet splitter' : '', ''); if (type === 'gold') { S.stats.gold++; S.arm = Math.min(T.arm + S.perk.arm, S.arm + 2); heal(); } if (type === 'bomber') { S.vy = S.perk.blast > 1 ? 34 : 24; blast(at); } }
   }
   if (S.chain >= 16) S.arm = 0; // every phrase ends
@@ -97,4 +114,5 @@ function answer(n, dir, q, word, note) {
 }
 // where the marker stands. The boss is its own marker.
 const strikeAt = n => n.boss ? n.b.p.clone().add(V(0, 0, 0)) : G.S.pos.clone().add(n.at);
-export const noteRings = () => (G.S.ph?.notes || []).map((n, i) => ({ p: strikeAt(n), left: left(n) + opt.offset / 1000, note: true, red: n.red, big: n.boss, arrow: n.dir, first: !i }));
+export const noteRings = () => G.S.ph?.hold ? [{ p: strikeAt(G.S.ph.hold), left: (G.S.ph.hold.end - beat.pos) * beat.spb, note: true, first: true, holding: clamp((beat.pos - G.S.ph.hold.beat) / G.S.ph.hold.hold, 0, 1) }, ...later()] : later();
+const later = () => (G.S.ph?.notes || []).map((n, i) => ({ p: strikeAt(n), left: left(n) + opt.offset / 1000, note: true, hold: n.hold, red: n.red, big: n.boss, arrow: n.dir, first: !i && !G.S.ph.hold }));

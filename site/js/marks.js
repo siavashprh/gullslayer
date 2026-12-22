@@ -33,7 +33,8 @@ export function drawMarks(list) {
   for (const m of [...on].reverse()) {
     const { x, y } = m.s, col = m.red ? HIT : CUT, next = m.note && !m.first, r = R * (m.big ? 1.3 : 1) * (next ? .52 : 1), hot = !next && !m.open && Math.abs(m.left) < .07;
     shape(x, y, r + (next ? 5 : 8), m.red); c.fillStyle = PAPER; c.fill(); line(next ? 3 : 4, INK); shape(x, y, r, m.red); c.fillStyle = hot ? PAPER : col; c.fill(); line(next ? 2.5 : 4, INK);
-    if (next) continue; glyph(x, y, r, hot ? { ...m, red: false, arrow: m.red ? 'x' : m.arrow } : m);
+    if (m.holding !== undefined) { c.beginPath(); c.arc(x, y, r + 20, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * m.holding); line(22, INK); line(15, CUT); c.fillStyle = INK; c.font = `800 ${r * .5}px Georgia,serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('HOLD', x, y); continue; }
+    if (next) continue; if (m.hold) { c.fillStyle = INK; c.font = `800 ${r * .5}px Georgia,serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('HOLD', x, y + 1); } else glyph(x, y, r, hot ? { ...m, red: false, arrow: m.red ? 'x' : m.arrow } : m);
     if (m.open) { shape(x, y, r + 14 + Math.sin(now * .014) * 5, false); line(11, INK); line(6, CUT); continue; }
     if (m.left > 0) { const k = r + 8 + clamp(m.left, 0, 1.2) * R * 2.9; c.globalAlpha = clamp((1.3 - m.left) * 5, 0, 1); shape(x, y, k, m.red); line(13, INK); line(8.5, PAPER); shape(x, y, k, m.red); line(5, col); c.globalAlpha = 1; }
   }

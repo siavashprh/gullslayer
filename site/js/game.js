@@ -2,7 +2,7 @@
 import { T, STAGES } from './config.js';
 import { G, V, clamp, damp, rnd, freshState } from './state.js';
 import { W, U, surf, phiOfX, heightAt } from './wave.js';
-import { hero, parts, strokes, wake, birds, boss, fish, whale, scene, post, view, resize, render, resetWaves, syncWaves, palette, cam, setDetail, frameFor } from './world.js';
+import { hero, parts, strokes, wake, birds, boss, kois, fish, whale, scene, post, view, resize, render, resetWaves, syncWaves, palette, cam, setDetail, frameFor } from './world.js';
 import { readInput, clear, on, rumble } from './input.js';
 import { ride, fly, speed } from './physics.js';
 import { swordStep, moveBirds, threats, spawn } from './combat.js';
@@ -15,6 +15,7 @@ import { openMenu, closeMenu, onAction, menuPad, padIdle, syncSettings, dressing
 import { opt, saveOpt, LEVEL } from './settings.js';
 import { makeBot } from './bot.js';
 import { inkStep } from './ink.js';
+import { takoStep, clearTako, startTako, takoThreats } from './tako.js';
 import { attach, debrisStep, clearDebris } from './destruct.js';
 import * as snd from './audio.js';
 
@@ -22,7 +23,7 @@ const $ = id => document.getElementById(id), _s = V();
 
 function reset() {
   G.S = freshState(); W.t = 0; const lv = LEVEL[G.mode === 'play' ? opt.level : 'normal']; Object.assign(G.S, { spawn, hp: lv.hp, maxHp: lv.hp, gap: lv.gap, pts: lv.pts }); resetWaves(); palette(STAGES[0], 1); U.uStars.value = 0; const S = G.S; surf(S.phi, 0, S.pos); camReset(); wake.h.length = 0; hero.a = null;
-  for (const b of birds) { b.alive = false; b.g.visible = false; b.wait = rnd(0, 1.5); } boss.g.visible = false; clearProps(); clearDebris(); whale.visible = false; for (const f of fish.l) { f.on = false; f.g.visible = false; }
+  for (const b of birds) { b.alive = false; b.g.visible = false; b.wait = rnd(0, 1.5); } boss.g.visible = false; clearProps(); clearTako(); clearDebris(); for (const k of kois) { k.alive = false; k.st = 'gone'; k.g.visible = false; } whale.visible = false; for (const f of fish.l) { f.on = false; f.g.visible = false; }
 }
 function tumble(dt) {
   const S = G.S; S.wipeT += dt; const fz = S.fz * (1 - Math.min(1, S.wipeT) * .55); S.z -= fz * dt; S.phi = damp(clamp(phiOfX(S.pos.x), -.9, 1.3), .1, 2, dt); surf(S.phi, S.z, _s);
@@ -39,7 +40,7 @@ export function step(real) {
   // body spring: every landing, pump and g-load passes through the knees
   S.compV += (-S.comp * 190 - S.compV * 15) * dt; S.comp = clamp(S.comp + S.compV * dt, -.8, .4);
   stageStep(dt); if (S.mode === 'wave') ride(dt); else if (S.mode === 'air') fly(dt); else tumble(dt);
-  S.real = real; inkStep(real); beatStep(real); S.punch -= real; phraseStep(); swordStep(real, dt); moveBirds(dt); moveProps(dt); bossStep(dt); debrisStep(dt); if (S.mode === 'air') S.pos.set(S.x, S.y, S.z);
+  S.real = real; inkStep(real); beatStep(real); S.punch -= real; phraseStep(); swordStep(real, dt); moveBirds(dt); moveProps(dt); bossStep(dt); takoStep(dt); debrisStep(dt); if (S.mode === 'air') S.pos.set(S.x, S.y, S.z);
 
   hero.g.position.copy(S.pos); hero.update(S.sp ? real : dt, { mode: S.mode, crouch: G.I.jump, steer: S.mode === 'wave' ? S.steer : 0, comp: S.comp, load: S.mode === 'wave' ? S.load : 0, tuck: S.tuck, vy: S.vy, tube: S.inTube, stum: S.stum > 0, tumble: S.mode === 'wipe' ? S.wipeT : 0, next: nextNote() });
   hero.after(dt, S.pos); hero.g.visible = !(S.safe > 0 && S.time > 2 && S.mode !== 'wipe' && Math.floor(S.time * 14) % 2);
@@ -81,5 +82,5 @@ function loop(now) {
   if (opt.picture !== 'auto') return; if (raw > .021 && raw < .2) slow++; else slow = Math.max(0, slow - .5); if (slow > 70 && view.dpr > .65) { view.dpr = Math.max(.65, view.dpr * .8); slow = 0; resize(); }
 }
 reset(); G.bot = title; $('load').hidden = true; openMenu('title'); setTimeout(snd.prepare, 400);
-window.game = { pal: i => palette(STAGES[i], 1), rings: noteRings, G, T, W, step, render, hud, begin, reset, makeBot, threats, bossThreat, startBoss, nextStage, runTarget, beat, beatNow: snd.beatNow, whale, birds, boss, cam, hero };
+window.game = { startTako, takoThreats, pal: i => palette(STAGES[i], 1), rings: noteRings, G, T, W, step, render, hud, begin, reset, makeBot, threats, bossThreat, startBoss, nextStage, runTarget, beat, beatNow: snd.beatNow, whale, birds, boss, cam, hero };
 if (!window.__TEST) requestAnimationFrame(loop);

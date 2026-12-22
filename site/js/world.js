@@ -5,7 +5,7 @@ import { pick } from './state.js';
 import { W, U, makeWaveData, slotUniforms, makeWave, makeClaws, makeSea, makeSky, makePost } from './wave.js';
 import { opt } from './settings.js';
 import { paintFuji } from './fuji.js';
-import { Surfer, Bird, Strokes, Particles, Wake, makeTorii, makeBoat, Lanterns, Fish, makeWhale, makeFlotsam } from './actors.js';
+import { Surfer, Bird, Strokes, Particles, Wake, makeTorii, makeBoat, Lanterns, Fish, makeWhale, makeFlotsam, Koi } from './actors.js';
 
 const PAL = { uDeep: 'deep', uMid: 'mid', uPale: 'pale', uFoam: 'foam', uHaze: 'haze', uSkyTop: 'top', uCloud: 'cloud', uFuji: 'fuji', uSun: 'sun' };
 THREE.ColorManagement.enabled = false;
@@ -28,6 +28,7 @@ for (const k of ['cur', 'left', 'right']) { const u = slotUniforms(); u.uOcean.v
 export const curUniforms = slots.cur.u;
 
 export const hero = new Surfer(); scene.add(hero.g, hero.sash, hero.trail);
+export const kois = [new Koi(scene), new Koi(scene)];
 export const parts = new Particles(scene), strokes = new Strokes(scene), wake = new Wake(scene);
 export const birds = Array.from({ length: 13 }, () => new Bird(scene)), boss = new Bird(scene);
 boss.set('boss'); boss.g.scale.setScalar(8.5);

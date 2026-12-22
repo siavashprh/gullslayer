@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { G, V, rnd } from './state.js';
 import { W, surf, phiOfX } from './wave.js';
-import { parts } from './world.js';
+import { parts, cam } from './world.js';
 import { fx } from './audio.js';
 
 const FLESH = { fish: 0, wood: 1, paper: 2 };
@@ -22,8 +22,8 @@ const _p = V(), _n = V(), _m3 = new THREE.Matrix3(), _white = new THREE.Color('#
 function bake(root, origin) { // world-space copy, centred on origin
   const P = [], N = [], C = [], I = []; root.updateWorldMatrix(true, true);
   root.traverseVisible(m => {
-    if (!m.isMesh) return; const g = m.geometry, p = g.attributes.position, n = g.attributes.normal, base = P.length / 3, c = m.material.uniforms?.c?.value || _white; _m3.getNormalMatrix(m.matrixWorld); const flip = m.matrixWorld.determinant() < 0;
-    for (let i = 0; i < p.count; i++) { _p.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).sub(origin); P.push(_p.x, _p.y, _p.z); _n.fromBufferAttribute(n, i).applyMatrix3(_m3).normalize(); N.push(_n.x, _n.y, _n.z); C.push(c.r, c.g, c.b); }
+    if (!m.isMesh) return; const g = m.geometry, p = g.attributes.position, n = g.attributes.normal, base = P.length / 3, c = m.material.uniforms?.c?.value || _white, vc = m.material.vertexColors && g.attributes.color; _m3.getNormalMatrix(m.matrixWorld); const flip = m.matrixWorld.determinant() < 0;
+    for (let i = 0; i < p.count; i++) { _p.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).sub(origin); P.push(_p.x, _p.y, _p.z); _n.fromBufferAttribute(n, i).applyMatrix3(_m3).normalize(); N.push(_n.x, _n.y, _n.z); vc ? C.push(vc.getX(i), vc.getY(i), vc.getZ(i)) : C.push(c.r, c.g, c.b); }
     const ix = g.index, k = ix ? ix.count : p.count; for (let i = 0; i < k; i += 3) { const a = ix ? ix.getX(i) : i, b = ix ? ix.getX(i + 1) : i + 1, d = ix ? ix.getX(i + 2) : i + 2; flip ? I.push(base + a, base + d, base + b) : I.push(base + a, base + b, base + d); }
   });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); return g;
@@ -48,7 +48,7 @@ export function debrisStep(dt) {
   for (const d of live) {
     d.t += dt; d.v.y -= 30 * dt; const p = d.m.position; p.addScaledVector(d.v, dt); d.m.rotation.x += d.w.x * dt; d.m.rotation.y += d.w.y * dt; d.m.rotation.z += d.w.z * dt;
     if (d.v.y < 0 && p.x > W.cur.ox - W.cur.a) { const y = surf(phiOfX(p.x), p.z, _p).y; if (p.y < y) { if (!d.wet) { d.wet = true; if (Math.abs(p.z - G.S.z) < 70) { parts.burst(p, 7, 9, 1.1, .7, 0, V(0, 10, d.v.z * .4)); } } p.y = y; d.v.y = 0; d.v.multiplyScalar(Math.exp(-3 * dt)); d.w.multiplyScalar(Math.exp(-4 * dt)); d.t += dt; } }
-    d.m.scale.setScalar(Math.min(1, (d.life - d.t) * 3.5));
+    d.m.visible = p.distanceToSquared(cam.position) > 90; d.m.scale.setScalar(Math.min(1, (d.life - d.t) * 3.5));
   }
   live = live.filter(d => d.t < d.life || (drop(d), false));
 }

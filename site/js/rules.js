@@ -10,6 +10,7 @@ import { startBoss } from './boss.js';
 import { ui } from './hud.js';
 import { pulse, beat } from './rhythm.js';
 import { fill } from './ink.js';
+import { startTako, takoBusy } from './tako.js';
 import { fx } from './audio.js';
 import { camShift } from './camera.js';
 
@@ -44,7 +45,7 @@ export function wipe(why) {
 export function heal(n = 1) { const S = G.S; if (S.hp < S.maxHp) { S.hp = Math.min(S.maxHp, S.hp + n); pop('Second wind', 1); fx.bank(); } }
 
 // ---------- waves worth jumping to ----------
-export const canTransfer = () => { const S = G.S; return W.left.rise > .92 && !W.left.sink && (S.stage < 3 || !!S.B) && !S.final; };
+export const canTransfer = () => { const S = G.S; return !takoBusy() && W.left.rise > .92 && !W.left.sink && (S.stage < 3 || !!S.B) && !S.final; };
 const BOONS = {
   tower: p => p.launch = 1.2, iron: p => p.arm = 2, hungry: p => { p.window = 1.3; p.heal = 2; }, gold: p => p.points = 1.5,
   tube: p => p.tube = true, powder: p => p.blast = 2, shrine: p => p.gate = 3
@@ -60,9 +61,11 @@ export function nextStage(forced) { // called at the moment the surfer touches t
   if (was !== S.stage) { S.atkT = STAGES[S.stage].first; if (S.stage === 3) startBoss(); } if (S.stage !== 3 || was === 3) shout(k.name, forced ? 'Swept here. No power gained' : 'Kept: ' + k.keep.toLowerCase());
 }
 export function stageStep(dt) {
-  const S = G.S, c = STAGES[S.stage], L = W.left; S.stageT += dt; const late = S.stage < 3 ? S.stageT - c.len : -1;
+  const S = G.S, c = STAGES[S.stage], L = W.left; if (!takoBusy()) S.stageT += dt; // time waits for the octopus
+  if (S.stage === 2 && !S.takoDone && S.stageT > 5 && S.mode === 'wave' && !S.run && G.mode === 'play') { S.takoDone = true; clearProps(); startTako(); }
+  const late = S.stage < 3 ? S.stageT - c.len : -1;
   // a new wave rises, waits a while, and rolls past if it isn't taken
-  L.age += dt; if (S.stage === 3 && !S.B) L.age = 0; const wait = S.stage === 3 ? 9 : S.stageT < 14 ? 7 : 2.5, up = clamp((L.age - wait) / 5, 0, 1);
+  if (!takoBusy()) L.age += dt; if (S.stage === 3 && !S.B) L.age = 0; const wait = S.stage === 3 ? 9 : S.stageT < 14 ? 7 : 2.5, up = clamp((L.age - wait) / 5, 0, 1);
   if (!L.sink) L.rise = .3 + .7 * up * up * (3 - 2 * up); S.omen = up > 0 && !L.sink && !S.final; S.omenLeft = clamp((wait + 21 - L.age) / 16, 0, 1);
   if (S.omenLeft <= 0 && late < 0 && !S.transfer && G.mode === 'play') L.sink = true;
   if (L.sink) { L.rise -= dt * .28; if (L.rise < .3) raiseNext(S.stage + 1, S.boons); }
@@ -98,7 +101,7 @@ function endRun() { const S = G.S; S.run = null; for (const g of gates) if (g.z 
 export function clearProps() { const S = G.S; S.run = null; lanterns.clear(); for (const o of [...gates, ...boats, ...flotsam]) { o.on = false; o.g.visible = false; } }
 function runStep(dt) {
   const S = G.S, r = S.run;
-  if (!r) { if (S.mode === 'wave' && S.stum <= 0 && !S.final && !(S.B && (S.band.on || S.B.st === 'strike')) && (S.runCool -= dt) <= 0 && S.phi < .9) nextSet(); }
+  if (!r) { if (S.mode === 'wave' && S.stum <= 0 && !S.final && !takoBusy() && !(S.B && (S.band.on || S.B.st === 'strike')) && (S.runCool -= dt) <= 0 && S.phi < .9) nextSet(); }
   else {
     if (S.mode === 'wave') { // a light current runs along the line, so holding it feels like a groove. Steering away breaks it.
       const want = runTarget(), d = want - S.phi, m = Math.abs(d) * arcLen(S.phi, S.z); if (S.z < r.z0 + 45 && m < 18 && !(G.I.x && Math.sign(-G.I.x) !== Math.sign(d) && m > 9)) { S.phi += clamp(d * 3.6, -.75, .75) * dt; S.th += clamp(Math.atan2((runTarget(8) - want) * arcLen(S.phi, S.z), 8) - S.th, -1, 1) * 2.6 * dt; }

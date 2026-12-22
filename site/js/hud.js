@@ -1,61 +1,74 @@
 // Everything drawn over the canvas.
-import { T, STAGES, RANKS, GOALS, SASHES, LOOKS, KINDS, TIDES } from './config.js';
+import { T, STAGES, GOALS, SASHES, LOOKS, KINDS, TIDES } from './config.js';
 import { opt, keyName } from './settings.js';
 import { rumble } from './input.js';
 import { Bird } from './actors.js';
-import { G, clamp } from './state.js';
-import { heightAt, W } from './wave.js';
-import { hero, birds } from './world.js';
-import { speed } from './physics.js';
-import { rank, canTransfer } from './rules.js';
+import { G, V, clamp } from './state.js';
+import { heightAt, W, surf } from './wave.js';
+import { hero, birds, cam, view } from './world.js';
+import { canTransfer } from './rules.js';
 import { VIEWS, albumBind, albumCount, albumHTML, printSheet, printOf } from './album.js';
 import { threats } from './combat.js';
 import { bossThreat } from './boss.js';
 import { noteRings } from './rhythm.js';
 import { drawMarks } from './marks.js';
-import { takoThreats, takoOpen, armSpot, takoBusy } from './tako.js';
+import { takoThreats, takoOpen, armSpot } from './tako.js';
 const $ = id => document.getElementById(id), shown = {} , num = n => Math.round(n).toLocaleString('en');
 const set = (id, t) => { if (shown[id] !== t) { shown[id] = t; $(id).textContent = t; } };
-const show = (id, on) => { const k = id + '#'; if (shown[k] !== on) { shown[k] = on; $(id).hidden = !on; } };
+const _w = V(), show = (id, on) => { const k = id + '#'; if (shown[k] !== on) { shown[k] = on; $(id).hidden = !on; } };
 const again = e => { e.className = ''; void e.offsetWidth; e.className = 'go'; };
-let n = 0; const play = () => G.mode === 'play' || G.mode === 'over';
+const play = () => G.mode === 'play' || G.mode === 'over', now = () => G.clock;
+// Two places can speak: the line under the surfer, and a title when a wave or boss changes.
+let held = -9, title = null;
+function say(html, k) { const e = $('say'); e.innerHTML = html; e.dataset.k = k; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); }
 export const ui = {
-  pop(t, big) { if (!t || !play()) return; const e = $('pops').children[n++ % 5]; e.textContent = t; again(e); if (big) e.classList.add('big'); },
-  shout(a, b) { if (!play()) return; const e = $('shout'); e.firstElementChild.textContent = a; e.lastElementChild.textContent = b || ''; again(e); },
-  judge(t, k) { if (!play()) return; const e = $('judge'); e.textContent = t; again(e); e.dataset.k = k; },
+  pop(t, big) { if (!t || !play() || !big && (G.S.ph?.notes.length || now() < held)) return; if (big) held = now() + .8; say(t, big ? 'big' : 'note'); },
+  shout(a, b) { if (play()) title = { a, b: b || '', t: now() }; },
+  judge(t, k) { if (!play() || k !== 'perfect' && now() < held - .4) return; const f = G.S.flow; say(t + (k !== 'bad' && f > 4 && !G.S.sp ? `<small>${f}</small>` : ''), k); },
   hurt() { if (opt.flash) again($('ouch')); rumble(260, 1); }
 };
-const ARROW = { up: '↑', down: '↓', side: '↔' };
+const ARROW = { up: '↑', down: '↓', side: '↔' }, _p = V(), at = { x: 0, y: 0, half: 0 }, seen = {};
+const recent = (id, v, s) => { if (shown['~' + id] !== v) { shown['~' + id] = v; seen[id] = now(); } return now() - seen[id] < s; };
+const screen = p => { _p.copy(p).project(cam); return { x: (_p.x * .5 + .5) * view.w, y: (.5 - _p.y * .5) * view.h, behind: _p.z > 1 }; };
 
+export function hudReset() { title = null; held = -9; at.x = 0; for (const k in seen) delete seen[k]; for (const k in shown) if (k[0] === '~') delete shown[k]; $('say').className = 'b pt'; $('shout').className = ''; }
 export function hud() {
   if (G.mode !== 'play') { drawMarks([]); return; }
-  const S = G.S, B = S.B, r = rank(S), tc = document.body.classList.contains('touch'); set('score', num(S.score));
-  $('combo').classList.toggle('on', r > 0); if (r) { set('rank', RANKS[r]); set('pend', num(S.pend) + ' × ' + +S.mult.toFixed(1)); $('combo').dataset.r = r; }
-  const K = S.K && !S.K.dead ? S.K : null; 
-  const left = STAGES[S.stage].len - S.stageT; set('time', S.final || K ? '' : B ? num(Math.max(0, T.bossTime - B.age)) + ' s to nightfall' : left > 0 ? STAGES[S.stage].name + ', ' + Math.ceil(left) + ' s left' : 'Jump to the next wave');
-  set('speed', num(speed(S) * 2.2) + ' km/h'); set('high', S.mode === 'air' && S.y > heightAt(S.z) ? num(S.y - heightAt(S.z)) + ' m up' : '');
-  const pips = S.hp + '|' + S.focus; if (shown.hp !== pips) { shown.hp = pips; $('hp').innerHTML = Array.from({ length: S.maxHp }, (_, i) => `<i class="${i < S.hp ? 'on' : ''}"></i>`).join(''); $('hp').setAttribute('aria-label', S.hp + ' breaths left'); }
-  // cuts in the arm: spent in the air, earned back by riding
-  const most = T.arm + S.perk.arm + T.grit, have = S.mode === 'air' && !S.small ? Math.ceil(S.arm) : T.arm + S.perk.arm + Math.floor(S.grit + .001), ak = S.final ? '' : have + '|' + most + (S.mode === 'wave' ? 'w' : ''); if (shown.arm !== ak) { if (S.mode === 'wave' && have > shown.have && shown.have) again($('arm')); shown.have = have; shown.arm = ak; $('arm').innerHTML = ak ? Array.from({ length: most }, (_, i) => `<i class="${i < have ? 'on' : ''}"></i>`).join('') : ''; }
-  const c = S.mode === 'wave' ? S.prime || S.charge : 0; $('charge').style.transform = `scaleX(${c})`; $('cb').style.opacity = c > .02 ? 1 : 0;
-  show('boss', !!K || !!B && B.st !== 'dead'); if (K) { set('bossname', 'Octopus'); $('bossbar').style.width = K.left / 6 * 100 + '%'; $('bosspost').style.width = 0; set('bosslife', ''); } else if (B) { set('bossname', 'Albatross'); $('bossbar').style.width = B.hp / B.max * 100 + '%'; $('bosspost').style.width = clamp(B.post, 0, 100) + '%'; set('bosslife', '●'.repeat(Math.max(0, B.life)) + '○'.repeat(3 - Math.max(0, B.life))); }
-  // the wave on offer
-  const om = !!S.omen, k = W.left.kind; show('omen', om); if (om) { set('oname', k.name); set('okeep', S.boons.includes(k.id) ? 'You hold its power already' : k.keep); set('otwist', k.twist); $('obar').style.width = S.omenLeft * 100 + '%'; $('omen').style.setProperty('--k', k.col); $('omen').classList.toggle('ready', canTransfer() && !S.ph); set('okey', S.stageT > STAGES[S.stage].len ? 'Jump now' : (tc ? 'Stick up' : '↑') + ' at the lip to take it'); }
-  const bs = S.boons.join() + S.swell; if (shown.boons !== bs) { shown.boons = bs; $('boons').innerHTML = (S.swell > 1 ? `<b>Swell × ${S.swell}</b>` : '') + S.boons.map(b => { const q = KINDS.find(k => k.id === b); return `<span style="--k:${q.col}" title="${q.keep}">${q.name.replace(/^The (.)/, (_, c) => c.toUpperCase())}</span>`; }).join(''); }
-  const ru = S.run; show('run', !!ru); if (ru) { const l = ru.line.length + '|' + ru.passed; if (shown.run !== l) { shown.run = l; $('run').innerHTML = ru.line.map((_, i) => `<i class="${i < ru.passed ? 'on' : ''}"></i>`).join(''); } }
-  // reticle
-  const list = [...threats(), bossThreat(), ...takoThreats(), ...noteRings()].filter(h => h && h.left < 1.9 && h.left > -.2); for (const a of takoOpen()) list.push({ p: armSpot(a), left: 0, open: true, big: true }); if (S.target) list.push({ p: S.target.p, left: 0, open: true }); drawMarks(list);
-  const ik = Math.round(S.ink * 50); if (shown.ink !== ik) { shown.ink = ik; $('ink').style.setProperty('--f', S.ink * 100 + '%'); $('ink').classList.toggle('full', S.ink >= 1); } set('inkk', tc ? 'Ink' : keyName(opt.keys.ink));
-  set('flow', S.flow > 2 ? 'Flow ' + S.flow : '');
-  // teaching
-  const D = S.seen, kn = keyName, key = tc ? { p: 'Deflect', s: 'Slash', j: 'Jump', l: 'the stick left', u: 'the stick up' } : { p: kn(opt.keys.parry) + ' or right click', s: kn(opt.keys.slash) + ' or click', j: kn(opt.keys.jump), l: '← or ' + kn(opt.keys.left), u: '↑ or ' + kn(opt.keys.up) }; let h = '';
-  if (takoOpen().length && !S.sp) h = 'Its arm is down. ' + key.s + (Math.abs(takoOpen()[0].phi - S.phi) > .4 ? ' once you reach it' : ''); else if (S.sp) h = 'Cut! Press ' + key.s + ' as fast as you can'; else if (S.ink >= 1 && !D.ink) h = 'The ink is ready. ' + (tc ? 'Tap the ink pot' : keyName(opt.keys.ink)) + ' to stop the world'; else {
-  const nr = list.find(h => h.note && h.first); if (nr && (S.stats.notes < 9 || (nr.hold || nr.holding !== undefined) && S.stats.koi < 2)) h = (nr.hold || nr.holding !== undefined ? 'Hold ' + key.s + ', let go as the ring fills' : nr.red ? 'Red diamond: ' + key.p : 'Yellow disc: ' + key.s) + (nr.hold || nr.holding !== undefined ? '' : ' as the ring lands') + (nr.arrow && nr.arrow !== 'side' ? ', holding ' + ARROW[nr.arrow] : ''); else if (list.length && !nr && (S.stats.deflects < 2)) h = key.p + ' as the ring lands'; else if (S.target?.st === 'stun' && !D.counter) h = 'It is open. ' + key.s;
-  else if (S.final === 'ready') h = 'One last launch. Make it a big one'; else if (canTransfer() && !D.transfer && S.mode === 'wave') h = 'Hold ' + key.u + ' as you leave the lip to jump to the wave on your left';
-  else if (B && B.st === 'stun') h = 'Finish it'; else if (!D.land) { if (S.mode === 'wave') h = G.rookie && S.time < 4 ? 'Ride straight through the barrels' : S.phi < .55 && S.th < .4 ? 'Hold ' + key.l + ' to carve up the wave' : 'Hold ' + key.j + ', let go near the top'; else if (S.mode === 'air' && S.vy < 0 && S.y < heightAt(S.z) + 14) h = 'Let go of everything to land level'; }
-  else if (S.mode === 'wave' && G.rookie && S.stats.smashed < 4 && !S.run && S.time < 60) h = 'Smash things and ride gates. Each one gives your sword more cuts'; else if (S.run && !D.shrine) { h = 'Follow the lanterns through the gates'; if (S.stats.gates > 2) D.shrine = 1; }
-  }
-  if (!opt.hints) h = ''; set('hint', h); $('hint').style.opacity = h ? 1 : 0;
+  const S = G.S, B = S.B && S.B.st !== 'dead' ? S.B : null, K = S.K && !S.K.dead ? S.K : null, tc = document.body.classList.contains('touch'), w = view.w, h = view.h, tall = h > w, air = S.mode === 'air';
+
+  // ---- top centre: score, and one bar for whatever is running out
+  set('num', num(S.score)); set('mult', S.pend > 0 && S.mult > 1.9 ? '× ' + +S.mult.toFixed(1) : '');
+  const left = STAGES[S.stage].len - S.stageT, bar = K ? K.left / 6 : B ? B.hp / B.max : clamp(left / STAGES[S.stage].len, 0, 1); $('top').classList.toggle('boss', !!(K || B)); show('bar', !S.final && (S.stage < 3 || !!B)); $('barf').style.transform = `scaleX(${bar})`; show('post', !!B); if (B) $('postf').style.transform = `scaleX(${clamp(B.post, 0, 100) / 100})`;
+  const late = B && T.bossTime - B.age < 30 ? ' ' + Math.ceil(Math.max(0, T.bossTime - B.age)) + ' s to nightfall' : '', bn = S.final ? '' : K ? 'Octopus' : B ? `Albatross <span>${'●'.repeat(Math.max(0, B.life))}${'○'.repeat(3 - Math.max(0, B.life))}</span>${late}` : left <= 0 && S.stage < 3 ? 'This wave is dying' : ''; if (shown.bn !== bn) { shown.bn = bn; $('bname').innerHTML = bn; }
+
+  // ---- the group that follows the surfer
+  const pips = S.hp + '|' + S.maxHp; if (shown.hp !== pips) { shown.hp = pips; $('hp').innerHTML = Array.from({ length: S.maxHp }, (_, i) => `<i class="${i < S.hp ? 'on' : ''}"></i>`).join(''); $('hp').setAttribute('aria-label', S.hp + ' breaths left'); $('hp').classList.toggle('low', S.hp === 1); }
+  const most = T.arm + S.perk.arm + T.grit, have = air && !S.small ? Math.ceil(S.arm) : T.arm + S.perk.arm + Math.floor(S.grit + .001), ak = have + '|' + most; if (shown.arm !== ak) { if (!air && have > shown.have) again($('arm')); shown.have = have; shown.arm = ak; $('arm').innerHTML = Array.from({ length: most }, (_, i) => `<i class="${i < have ? 'on' : ''}"></i>`).join(''); }
+  const c = S.mode === 'wave' ? S.prime || S.charge : 0; show('charge', c > .04); if (c > .04) $('charge').style.setProperty('--c', Math.round(c * 100) + '%');
+  const ik = Math.round(S.ink * 40), full = S.ink >= 1 && !S.sp; if (shown.ink !== ik) { shown.ink = ik; $('inkbar').style.setProperty('--f', S.ink * 100 + '%'); } show('inkk', full); if (full) set('inkk', keyName(opt.keys.ink)); $('ink').classList.toggle('full', full);
+  const hpOn = recent('hp', S.hp, 3) || S.hp < Math.min(3, S.maxHp), armOn = recent('arm', have, 1.8) || air && !S.small || c > .04; show('hp', hpOn); show('meter', armOn); $('gauge').classList.toggle('on', !S.final && !S.sp && (hpOn || armOn || full));
+
+  // ---- marks on the gulls
+  const list = [...threats(), bossThreat(), ...takoThreats(), ...noteRings()].filter(q => q && q.left < 1.9 && q.left > -.2); for (const a of takoOpen()) list.push({ p: armSpot(a), left: 0, open: true, big: true }); if (S.target) list.push({ p: S.target.p, left: 0, open: true }); drawMarks(list);
+  const due = list.filter(q => q.left < .75 && (q.first || !q.note)).sort((a, b) => a.left - b.left)[0]; $('hud').dataset.m = air && !S.small ? 'air' : 'wave'; $('ts').classList.toggle('now', !!due && !due.red || !!S.sp); $('tp').classList.toggle('now', !!due?.red);
+
+  // ---- the wave on offer, signed on the wave itself. Shown when it arrives and again as you climb.
+  const can = !!S.omen && canTransfer() && S.mode === 'wave' && !K, k = W.left.kind, dying = S.stageT > STAGES[S.stage].len, on = can && !list.length && (recent('wave' + k.id + S.stage, 1, 3.5) || S.phi > .5 || dying); $('omen').classList.toggle('on', on);
+  if (on) { const q = screen(surf(1.25, S.z - 55, _w, W.left)), bw = $('omen').offsetWidth; $('omen').style.transform = tall ? `translate(12px,${Math.round(h * .12)}px)` : `translate(${clamp(q.behind ? 0 : q.x, w * (tc ? .03 : .2), Math.max(w * .2, w * .5 - bw - 30))}px,${clamp(q.y, h * .2, h * (tc ? .42 : .55))}px)`; set('oname', k.name); set('okeep', S.boons.includes(k.id) ? 'You hold its power already' : k.keep); set('okey', !S.seen.transfer || dying ? 'Hold ' + (tc ? 'the stick up' : '↑') + ' at the lip' : ''); $('omen').style.setProperty('--k', k.col); }
+
+  // ---- teaching, one short line, until each thing has been done
+  const D = S.seen, kn = x => keyName(opt.keys[x]), key = tc ? { p: 'Deflect', s: 'Slash', j: 'Jump', l: 'the stick left', i: 'the ink pot' } : { p: kn('parry') + ' or right click', s: kn('slash') + ' or click', j: kn('jump'), l: '← or ' + kn('left'), i: kn('ink') }; let t = '';
+  const nr = list.find(q => q.note && q.first), holds = nr && (nr.hold || nr.holding !== undefined);
+  if (S.sp) t = key.s + ' as fast as you can'; else if (takoOpen().length) t = S.stats.tako ? '' : key.s + ' to cut the arm'; else if (full && !D.ink) t = key.i + ' stops the world'; else if (S.target?.st === 'stun' && !D.counter) t = key.s + ' while it is open';
+  else if (nr) { if (holds) t = S.stats.koi < 2 ? 'Hold ' + key.s + ' until the ring fills' : ''; else if (S.stats.notes < 7) t = (nr.red ? key.p : key.s) + (nr.arrow && nr.arrow !== 'side' ? ' with ' + ARROW[nr.arrow] : '') + ' as the ring lands'; } else if (list.length && S.stats.deflects < 2) t = key.p + ' as the ring lands';
+  else if (S.final === 'ready') t = 'One last launch. Make it a big one'; else if (!D.land) { if (S.mode === 'wave') t = G.rookie && S.time < 3 ? 'Ride straight through the barrels' : S.phi < .55 && S.th < .4 ? 'Hold ' + key.l + ' to climb' : 'Hold ' + key.j + ', let go near the top'; else if (air && S.vy < 0 && S.y < heightAt(S.z) + 14) t = 'Let go of everything to land level'; }
+  else if (S.run && !D.shrine) { t = 'Follow the lanterns'; if (S.stats.gates > 2) D.shrine = 1; } else if (G.rookie && S.mode === 'wave' && S.stats.smashed < 5 && S.time < 60) t = 'Smash things to earn more cuts';
+  if (!opt.hints) t = ''; if (shown.hintT !== t) { shown.hintT = t; if (t) { $('hint').textContent = t; } $('hint').style.opacity = t ? 1 : 0; at.half = $('near').offsetWidth / 2; }
+
+  // ---- place the group just under the board
+  const q = screen(_w.copy(S.pos).addScaledVector(cam.up, air ? -2.6 : -1.7)), nh = 96, x = clamp(q.x, at.half + 12, w - at.half - 12), low = tc ? tall ? h - 290 : h - 74 : h - 60 - nh; const y = clamp(q.y + 8, h * .36, Math.max(h * .4, low)), x2 = S.sp ? w / 2 : x, y2 = S.sp ? h * (tall ? .56 : .74) + 4 : y, e = at.x ? 1 - Math.exp(-14 * (S.real * 2 || .03)) : 1; at.x += (x2 - at.x) * e; at.y += (y2 - at.y) * e; $('near').style.transform = `translate(${at.x.toFixed(1)}px,${at.y.toFixed(1)}px) translateX(-50%)`;
+  // titles wait for a gap between gulls, and give up if none comes
+  if (title && (!S.ph?.notes.length || now() - title.t > 5)) { if (now() - title.t < 5) { const el = $('shout'); el.firstElementChild.textContent = title.a; el.lastElementChild.textContent = title.b; again(el); } title = null; }
 }
 
 // ---------- goals and sashes, kept in this browser only ----------

@@ -241,7 +241,7 @@ export class Strokes { // crescent brush strokes left in the air by a hit
     this.l = Array.from({ length: 8 }, (_, i) => { const m = new THREE.Mesh(g, brushMat(i % 2 ? '#14213a' : '#c63d28')); m.visible = false; m.frustumCulled = false; scene.add(m); return { m, t: 1, z: 0 }; }); this.i = 0;
   }
   add(pos, dir, size, vz) {
-    const s = this.l[this.i++ % 8]; s.t = 0; s.m.position.copy(pos); s.size = size; s.vz = vz; s.m.visible = true; s.m.material.uniforms.s.value = Math.random() * 9;
+    const s = this.l[this.i++ % 8]; s.t = 0; s.m.position.copy(pos); s.size = size * (this.k || 1); s.vz = vz; s.m.visible = true; s.m.material.uniforms.s.value = Math.random() * 9;
     s.rot = { side: (Math.random() - .5) * .6 + (this.i % 2 ? 0 : Math.PI), up: 1.2, down: -1.7 }[dir];
   }
   update(dt, cam) { for (const s of this.l) if (s.t < 1) { s.t += dt / .42; s.m.position.z += s.vz * dt * .92; s.m.quaternion.copy(cam.quaternion); s.m.rotateZ(s.rot); s.m.scale.setScalar(s.size * (.8 + .35 * (1 - (1 - Math.min(1, s.t)) ** 3))); s.m.material.uniforms.k.value = s.t < .3 ? s.t / .3 * 1.2 : 1.2 * (1 - (s.t - .3) / .7); if (s.t >= 1) s.m.visible = false; } }
@@ -333,7 +333,7 @@ export class Particles {
     })); this.m.frustumCulled = false; scene.add(this.m);
   }
   add(p, v, s, L, kind = 0, g = 18) { const d = this.d[this.i++ % this.n]; d.p.copy(p); d.v.copy(v); d.s = s; d.L = L; d.t = 0; d.k = kind; d.g = g; d.r = Math.random() * 6; d.w = (Math.random() - .5) * 8; }
-  burst(p, n, sp, s, L, kind, bias, g) { const v = V(); for (let i = 0; i < n; i++) { v.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).normalize().multiplyScalar(sp * (.3 + Math.random())); if (bias) v.add(bias); this.add(p, v, s * (.4 + Math.random()), L * (.6 + Math.random() * .7), kind, g); } }
+  burst(p, n, sp, s, L, kind, bias, g) { const v = V(); n = Math.ceil(n * (this.k || 1)); for (let i = 0; i < n; i++) { v.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).normalize().multiplyScalar(sp * (.3 + Math.random())); if (bias) v.add(bias); this.add(p, v, s * (.4 + Math.random()), L * (.6 + Math.random() * .7), kind, g); } }
   update(dt) { const A = this.A.array, B = this.B.array; this.d.forEach((d, i) => { if (d.t < 1) { d.t += dt / d.L; d.v.y -= d.g * dt; if (d.k === 1) d.v.multiplyScalar(1 - dt * 1.2); d.p.addScaledVector(d.v, dt); d.r += d.w * dt * (d.k === 1 ? 1 : 0); const f = Math.max(0, 1 - Math.max(0, d.t) ** 3); A[i * 4] = d.p.x; A[i * 4 + 1] = d.p.y; A[i * 4 + 2] = d.p.z; A[i * 4 + 3] = d.t >= 1 ? 0 : d.s * f; B[i * 3] = d.k || Math.min(.48, Math.max(0, d.t) * .48); B[i * 3 + 1] = d.r; B[i * 3 + 2] = i % 7; } else A[i * 4 + 3] = 0; }); this.A.needsUpdate = this.B.needsUpdate = true; }
 }
 

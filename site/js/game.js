@@ -10,7 +10,7 @@ import { beatStep, beatLock, phraseStep, beat, noteRings, nextNote } from './rhy
 import { bossStep, bandUniform, startBoss, bossThreat } from './boss.js';
 import { stageStep, moveProps, nextStage, bank, clearProps, runTarget, takeBoon } from './rules.js';
 import { camStep, camReset, camDress } from './camera.js';
-import { hud, menu, results, ui, today, progress } from './hud.js';
+import { hud, hudReset, menu, results, ui, today, progress } from './hud.js';
 import { openMenu, closeMenu, onAction, menuPad, padIdle, syncSettings, dressing } from './menu.js';
 import { opt, saveOpt, LEVEL } from './settings.js';
 import { makeBot } from './bot.js';
@@ -35,7 +35,7 @@ function tumble(dt) {
 export function step(real) {
   const S = G.S; readInput(); let dt;
   if (S.stop > 0) { S.stop -= real; dt = real * .04; } else { S.ts = Math.min(1, S.ts + real * 1.6); dt = real * S.ts; }
-  S.dt = dt; S.time += dt; W.t = S.time; S.safe = Math.max(0, S.safe - dt); S.stum = Math.max(0, S.stum - dt);
+  G.clock += real; S.dt = dt; S.time += dt; W.t = S.time; S.safe = Math.max(0, S.safe - dt); S.stum = Math.max(0, S.stum - dt);
   // the surfer dips on every beat, deeper on the first of four
   if (S.mode === 'wave' && Math.floor(beat.pos) !== S.lastBeat) { S.lastBeat = Math.floor(beat.pos); S.compV -= S.lastBeat % 4 ? 1.1 : 1.9; }
   // body spring: every landing, pump and g-load passes through the knees
@@ -52,7 +52,7 @@ export function step(real) {
   if (S.final === 'up') U.uStars.value = Math.min(1, U.uStars.value + dt * .4);
   if (S.stage === 1 || S.stage === 3 && !S.final) { S.boltT -= dt; if (S.boltT < 0) { S.boltT = rnd(4, 9); U.uBolt.value = 1; U.uSeed.value = Math.random(); } } U.uBolt.value = Math.max(0, U.uBolt.value - real * 2.6);
   if (dressing()) camDress(real); else camStep(real, dt);
-  const fast = clamp((speed(S) - 45) / 45, 0, 1), p = post.uniforms, calm = !opt.flash; p.uSpeed.value = calm ? 0 : damp(p.uSpeed.value, S.mode === 'wave' ? fast * .9 : S.vy < -30 ? .6 : 0, 6, real);
+  const fast = clamp((speed(S) - 45) / 45, 0, 1), p = post.uniforms, calm = !opt.flash; p.uSpeed.value = calm ? 0 : damp(p.uSpeed.value, S.mode === 'wave' ? fast * (view.small ? .4 : .9) : S.vy < -30 ? .6 : 0, 6, real);
   S.flash = Math.max(0, S.flash - real * 2.2); p.uFlash.value = calm || S.key > .15 ? 0 : S.flash; S.key = Math.max(0, S.key - real * 9); S.split = Math.max(0, S.split - real * 1.9); p.uSplit.value = calm ? 0 : S.split; p.uKey.value = calm || S.key < .15 ? 0 : 1; snd.ambience({ speed: fast + .15, up: clamp(S.phi, 0, 1), load: S.load, slip: Math.abs(S.slip), steer: S.steer, air: S.mode === 'air', height: Math.max(0, S.pos.y - heightAt(S.z)), fall: S.vy, tube: S.inTube, quiet: G.mode !== 'play' }); if (G.mode === 'play') snd.music(STAGES[S.stage].mus);
 
   if (G.mode === 'play') { if (S.final === 'up' && S.vy < 6) finish('won'); else if (S.over === 'escape' && S.mode === 'wave') finish('escape'); else if (S.over === 'drown' && S.wipeT > 1.6) finish('drown'); }
@@ -64,12 +64,13 @@ const title = makeBot(1, .1), leaveFocus = () => { document.activeElement?.blur?
 // Today's wave: two powers and a tide, picked by the date, always on normal difficulty
 let daily = false;
 function setSail() {
+  hudReset();
   const S = G.S; G.rookie = !progress.runs; albumClear(); let sub = '';
   if (daily) { let h = 7; for (const c of today()) h = (h * 31 + c.charCodeAt(0)) >>> 0; const l = KINDS.slice(1), a = l[h % l.length], b = l[(h % l.length + 1 + (h >>> 8) % (l.length - 1)) % l.length]; S.daily = true; S.tide = (h >>> 16) % 3; Object.assign(S, { hp: 4, maxHp: 4, gap: 1, pts: 1 }); takeBoon(a); takeBoon(b); sub = a.name + ' and ' + b.name.toLowerCase() + '. ' + TIDES[S.tide][0]; } else S.tide = progress.on;
   if (S.tide > 0) S.gap *= .72; if (S.tide > 1) S.tight = .82; if (S.tide > 2) S.hp = S.maxHp = Math.max(1, S.hp - 1); ui.shout(daily ? 'Today’s wave' : STAGES[0].name, sub || (S.tide ? TIDES[S.tide][0] : ''));
 }
 function begin() { snd.start(); G.bot = null; G.mode = 'play'; reset(); closeMenu(); snd.pause(false); $('over').hidden = true; $('hud').hidden = false; $('hud').style.visibility = ''; leaveFocus(); last = performance.now(); setSail(); }
-function pause() { if (G.mode !== 'play') return; G.mode = 'paused'; snd.pause(true); $('hud').style.visibility = 'hidden'; $('plead').textContent = 'The wave will wait. ' + G.S.score.toLocaleString('en') + ' points so far.'; openMenu('pause'); }
+function pause() { if (G.mode !== 'play') return; G.mode = 'paused'; snd.pause(true); $('hud').style.visibility = 'hidden'; $('plead').textContent = 'The wave will wait. ' + G.S.score.toLocaleString('en') + ' points so far.'; $('ppow').innerHTML = G.S.boons.map(b => { const k = KINDS.find(q => q.id === b); return `<li style="--k:${k.col}">${k.keep}</li>`; }).join(''); openMenu('pause'); }
 function resume() { G.mode = 'play'; $('hud').style.visibility = ''; closeMenu(); snd.pause(false); leaveFocus(); last = performance.now(); }
 function toMenu() { snd.pause(false); snd.silence(); G.mode = 'title'; G.bot = title; reset(); last = performance.now(); $('hud').hidden = $('over').hidden = true; menu(); openMenu('title'); }
 function finish(how) { bank(false); G.mode = 'over'; results(how); if (how !== 'won') snd.fx.end(); snd.silence(); $('hud').hidden = true; $('over').hidden = false; $('again').focus(); if (how !== 'won') { G.bot = title; reset(); } }

@@ -26,7 +26,7 @@ export function inkStep(real) {
   S.ts = .1; S.safe = Math.max(S.safe, .5); S.key = 1; for (const b of birds) if (b.st === 'held') { const g = 1 - Math.exp(-7 * real); b.p.lerp(V().copy(S.pos).add(b.at), g); }
   if (G.slashQ > 0 || G.parryQ > 0) {
     G.slashQ = G.parryQ = 0; p.n++; hero.play(pick(['side', 'up', 'down']), 0, .2); fx.inkCut(p.n); S.kick = rnd(-1.2, 1.2); S.shake = Math.max(S.shake, .3); rumble(30, .5);
-    const a = rnd(0, Math.PI); p.lines.push({ a, x: rnd(-.16, .16), y: rnd(-.14, .1), w: rnd(.6, 1.2), t: performance.now() }); if (p.lines.length > 26) p.lines.shift(); ui.judge(p.n + (p.n > 1 ? ' cuts' : ' cut'), 'perfect');
+    const a = rnd(0, Math.PI); p.lines.push({ a, x: rnd(-.16, .16), y: rnd(-.14, .1), w: rnd(.6, 1.2), t: G.clock * 1000 }); if (p.lines.length > 26) p.lines.shift(); ui.judge(p.n + (p.n > 1 ? ' cuts' : ' cut'), 'perfect');
   }
   if (beat.pos >= p.end) sheathe();
 }

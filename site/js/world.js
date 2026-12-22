@@ -59,7 +59,7 @@ export function syncWaves() {
 // ---------- drawing ----------
 let rt;
 export function resize() {
-  view.w = innerWidth; view.h = innerHeight; const w = Math.max(2, Math.round(view.w * view.dpr)), h = Math.max(2, Math.round(view.h * view.dpr));
+  view.w = innerWidth; view.h = innerHeight; view.small = Math.min(view.w, view.h) < 560; parts.k = view.small ? .5 : 1; strokes.k = view.small ? .58 : 1; const w = Math.max(2, Math.round(view.w * view.dpr)), h = Math.max(2, Math.round(view.h * view.dpr));
   R.setPixelRatio(view.dpr); R.setSize(view.w, view.h, false); rt?.depthTexture?.dispose(); rt?.dispose();
   rt = new THREE.WebGLRenderTarget(w, h, { samples: window.__TEST ? 0 : 4, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) });
   const p = post.uniforms; p.tC.value = rt.texture; p.tD.value = rt.depthTexture; p.uPx.value.set(1 / w, 1 / h); p.uK.value = Math.max(1, h / 900); cam.aspect = view.w / view.h; view.shift = null; cam.updateProjectionMatrix();

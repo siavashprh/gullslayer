@@ -9,7 +9,7 @@ export const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 export const turnGap = (a, p) => { const r = ((a % p) + p) % p; return Math.min(r, p - r); };
 export const TAU = Math.PI * 2;
 
-export const G = { S: null, mode: 'title', bot: null, I: { x: 0, y: 0, jump: false }, slashQ: 0, parryQ: 0, inkQ: 0, hold: false };
+export const G = { S: null, mode: 'title', clock: 0, bot: null, I: { x: 0, y: 0, jump: false }, slashQ: 0, parryQ: 0, inkQ: 0, hold: false };
 
 // riding well fills the sword arm for the next jump
 export const grit = k => { const S = G.S; if (S.mode === 'wave') S.grit = Math.min(T.grit, S.grit + k); };

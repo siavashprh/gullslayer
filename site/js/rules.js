@@ -20,15 +20,14 @@ export const pop = (t, big) => ui.pop(t, big), shout = (a, b) => ui.shout(a, b);
 // ---------- score ----------
 export function points(n, label, key) {
   const S = G.S; if (key && key === S.last) n = Math.round(n * .35); else S.mult = Math.min(12, S.mult + .4);
-  if (key) S.last = key; S.pend += n; if (label && (opt.names || n >= 700)) pop(label);
+  if (key) S.last = key; S.pend += n; if (label && (opt.moves || n >= 700)) pop(label);
 }
 export function bank(clean, heavy) {
   const S = G.S; if (S.pend > 0) {
     const got = Math.round(S.pend * S.mult * S.swell * S.perk.points * S.pts * (1 + .5 * S.tide) * (clean ? 1.25 : 1)); S.score += got; S.stats.bank = Math.max(S.stats.bank, got);
-    if (S.chain > 0 || got > 600) { pop((clean ? 'Clean landing  +' : heavy ? 'Heavy landing  +' : 'Banked  +') + got.toLocaleString('en'), 1); fx.bank(); }
+    if (S.chain > 0 || got > 600) { pop((clean ? 'Clean +' : '+') + got.toLocaleString('en'), 1); fx.bank(); }
   } S.pend = 0; S.mult = 1; S.last = '';
 }
-export const rank = S => S.mult >= 9 ? 5 : S.mult >= 6.5 ? 4 : S.mult >= 4.2 ? 3 : S.mult >= 2.4 ? 2 : S.pend > 0 ? 1 : 0;
 function lose(k) { const S = G.S, l = Math.round(S.pend * S.mult * k); if (l > 100) pop('Lost ' + l.toLocaleString('en'), 1); S.pend *= 1 - k; S.mult = Math.max(1, S.mult * (1 - k)); if (k === 1) S.last = ''; }
 
 // ---------- breath ----------
@@ -124,7 +123,7 @@ function gate(o, ds) {
 export function smashJunk(o) {
   const S = G.S; fill(.008); grit(.34); o.on = false; S.smash = S.time - S.smashT < 1.6 ? S.smash + 1 : 1; S.smashT = S.time; S.stats.smashed++; if (S.smash > 5) snap('junk', S.smash, .08); S.bankT = 0;
   breakUp(o.g, splinter(.5), V(rnd(-3, 3), rnd(9, 15), -S.fz * .92), { push: 8, flesh: o.kind === 'melon' ? 'fish' : 'wood', life: 1.7, spin: 9, at: o.g.position.clone() }); o.g.visible = false;
-  points(60 * Math.min(S.smash, 8), S.smash > 2 ? 'Smash × ' + S.smash : '', ''); fx.wood(S.smash); S.shake = Math.max(S.shake, .3); S.compV -= 3; const v = Math.hypot(S.vs, S.fz), k = Math.min(T.maxV, v + 1.6) / v; S.vs *= k; S.fz *= k; parts.burst(o.g.position, 6, 12, .8, .5, 0, V(0, 9, -S.fz * .8));
+  points(60 * Math.min(S.smash, 8), '', ''); fx.wood(S.smash); if (S.smash > 2) pop('Smash × ' + S.smash); S.shake = Math.max(S.shake, .3); S.compV -= 3; const v = Math.hypot(S.vs, S.fz), k = Math.min(T.maxV, v + 1.6) / v; S.vs *= k; S.fz *= k; parts.burst(o.g.position, 6, 12, .8, .5, 0, V(0, 9, -S.fz * .8));
 }
 export function smashBoat(o, how, dir = 'side') {
   const S = G.S; o.on = false; S.stats.boats++; grit(1.2); snap(how === 'land' ? 'deck' : 'boat', 1, .25); S.bankT = 0; const at = o.g.position.clone(), carry = V(0, 0, -S.fz * .75);

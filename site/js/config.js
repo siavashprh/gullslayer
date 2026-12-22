@@ -33,8 +33,6 @@ export const STAGES = [
 ];
 export const SPACE = { mood: 3, sunAt: [.66, .40], rain: 0, deep: '#10203f', mid: '#2c4f78', pale: '#86a9bd', foam: '#f6edd8', haze: '#34416e', top: '#070c1f', cloud: '#18234a', fuji: '#141d3a', sun: '#f3e3bb' };
 
-export const RANKS = ['', 'Ripple', 'Swell', 'Breaker', 'Monster', 'Great wave'];
-
 // Each win opens the next tide. Rules add up.
 export const TIDES = [['First tide', 'The sea as it is'], ['Second tide', 'Faster rhythms, quicker attacks'], ['Third tide', 'Tighter timing, and breath is slower to return'], ['Fourth tide', 'One breath fewer'], ['Spring tide', 'Red diamonds everywhere']];
 

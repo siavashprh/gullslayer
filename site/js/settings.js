@@ -1,7 +1,7 @@
 // Player settings, remembered in this browser.
 export const DEFAULTS = {
   volume: 80, music: 80, effects: 80, sea: 80, mute: { volume: false, music: false, effects: false, sea: false },
-  level: 'normal', deflect: 'normal', speed: '100', offset: 0, hints: true, names: true, marks: 'normal', rumble: true,
+  level: 'normal', deflect: 'normal', speed: '100', offset: 0, hints: true, moves: false, marks: 'normal', rumble: true,
   picture: 'auto', cam: 'normal', fov: 62, shake: true, flash: true, fps: false,
   invert: false, keys: { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', jump: 'Space', slash: 'KeyJ', parry: 'KeyK', ink: 'KeyL', pause: 'KeyP', mute: 'KeyM' }
 };

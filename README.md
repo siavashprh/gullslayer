@@ -1,0 +1,21 @@
+# Gullslayer
+
+A 3D arcade surfing game drawn like a Hokusai woodblock print. Launch off the wave, chain sword cuts through gulls,
+deflect their dives, jump from wave to wave, and duel the albatross. Three.js, no build step, no asset files.
+
+Run it: `npx serve site` (or any static server), then open the page.
+
+| File | What it holds |
+|---|---|
+| `site/js/config.js` | Every tuning number, the stages, goals and sashes. Start here |
+| `site/js/wave.js` | The wave shape (shared by physics and shaders), sky, sea, ink and paper pass |
+| `site/js/physics.js` | Surfing, launching, flying, landing |
+| `site/js/combat.js` | Sword, deflects, gulls and who attacks when |
+| `site/js/boss.js` | The albatross |
+| `site/js/rules.js` | Score, breath, stages, gates and boats |
+| `site/js/actors.js` | Models, poses and the animation library |
+| `site/js/camera.js`, `hud.js`, `input.js`, `audio.js` | As named |
+| `site/js/bot.js` | Plays the title screen and the tests |
+
+Tests (Python, Playwright, `npm i` first): `tests/play.py` plays full runs as a masher and as a skilled player.
+The masher should drown and the skilled one should win.

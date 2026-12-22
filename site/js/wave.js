@@ -104,7 +104,7 @@ export function makeWave(uniforms, rows = 300) {
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
     }`,
     fragmentShader: noiseGLSL + /* glsl */`
-    uniform vec3 uDeep,uMid,uPale,uFoam,uHaze,uInk,uBand;uniform float uA,uT;
+    uniform vec3 uDeep,uMid,uPale,uFoam,uHaze,uInk,uBand;uniform float uA,uT,uStars;
     varying vec3 vP;varying float vU,vPhi,vLip,vD;
     float band(float q,float w){float f=max(fwidth(q),.0001);float d=abs(fract(q)-.5);
       return mix(1.-smoothstep(w-f,w+f,d),w*2.,smoothstep(.35,.9,f));}
@@ -156,7 +156,7 @@ export function makeWave(uniforms, rows = 300) {
         on*=step(vD,260.);
         col=mix(col,vec3(.80,.22,.14),on*uBand.z);
       }
-      col=mix(col,uHaze,smoothstep(420.,1050.,vD)*.96);
+      col=mix(col,uHaze,smoothstep(420.+uStars*900.,1050.+uStars*1700.,vD)*.96);
       gl_FragColor=vec4(col,1.);
     }`
   }));
@@ -170,11 +170,11 @@ export function makeSea() {
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: U, side: THREE.DoubleSide,
     vertexShader: `uniform float uPz,uShift;varying vec3 vP;varying float vD;void main(){vec3 p=vec3(position.x*5600.,-3.6,uPz+position.z*5600.);vP=p;vP.x+=uShift;vec4 q=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*q;}`,
-    fragmentShader: noiseGLSL + `uniform vec3 uDeep,uMid,uPale,uFoam,uHaze;uniform float uPz,uShift;varying vec3 vP;
+    fragmentShader: noiseGLSL + `uniform vec3 uDeep,uMid,uPale,uFoam,uHaze;uniform float uPz,uShift,uStars;varying vec3 vP;
     float band(float q,float w){float f=max(fwidth(q),.0001);float d=abs(fract(q)-.5);return mix(1.-smoothstep(w-f,w+f,d),w*2.,smoothstep(.35,.9,f));}
     void main(){float z=vP.z;float r=vP.x*.06+sin(z*.02+vP.x*.012)*1.1+vn(vec2(vP.x*.03,z*.022))*2.4;float k=.5+.5*sin(z*.03+vP.x*.04);
       vec3 c=mix(uDeep,uMid,band(r,.12+.2*k));c=mix(c,uPale,band(r+.02,.03+.07*k));
-      float d=length(vec2(vP.x-uShift,z-uPz));gl_FragColor=vec4(mix(c,uHaze,smoothstep(380.,1300.,d)),1.);}`
+      float d=length(vec2(vP.x-uShift,z-uPz));gl_FragColor=vec4(mix(c,uHaze,smoothstep(380.+uStars*900.,1300.+uStars*1500.,d)),1.);}`
   }));
   m.frustumCulled = false; return m;
 }
@@ -229,10 +229,10 @@ export function makeClaws(uniforms) {
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
     }`,
     fragmentShader: /* glsl */`
-    uniform vec3 uFoam,uPale,uHaze;varying vec3 vN;varying float vX,vD;
+    uniform vec3 uFoam,uPale,uHaze;uniform float uStars;varying vec3 vN;varying float vX,vD;
     void main(){vec3 n=normalize(vN);float l=dot(n,normalize(vec3(.35,.8,.3)));
       vec3 c=mix(uPale,uFoam,step(-.25,l));
-      gl_FragColor=vec4(mix(c,uHaze,smoothstep(420.,1050.,vD)*.96),1.);}`
+      gl_FragColor=vec4(mix(c,uHaze,smoothstep(420.+uStars*900.,1050.+uStars*1700.,vD)*.96),1.);}`
   }));
   m.frustumCulled = false;
   return m;
@@ -255,7 +255,7 @@ export function makeSky() {
       c=mix(uSun,c,smoothstep(.135-w,.135+w,sr));
       // flat clouds with an ink edge, long and horizontal
       vec2 cp=vec2(az*2.2+uT*.006,el*7.);
-      float n=fb(cp)-.12*smoothstep(.5,1.2,el)-.18*(1.-smoothstep(.05,.22,el));
+      float n=fb(cp)-.12*smoothstep(.5,1.2,el)-.18*(1.-smoothstep(.05,.22,el))-uStars*.14;
       float fw=max(fwidth(n),.002);
       float cl=smoothstep(.56-fw,.56+fw,n),ed=smoothstep(.545-fw,.545+fw,n);
       vec3 cc=mix(uCloud,uFoam,smoothstep(.66-fw,.66+fw,n)*.8);
@@ -281,8 +281,8 @@ export function makeSky() {
       }
       // stars: flat paper dots, a few big ones, and one brushed comet
       if(uStars>0.&&el>0.){
-        vec2 q=vec2(az*9.,el*11.);vec2 id=floor(q);vec2 f=fract(q)-.5;float hs=h21(id);
-        vec2 off=(vec2(h21(id+3.),h21(id+7.))-.5)*.6;float sr2=hs>.93?.13:.035+.05*hs;float sd=length(f-off);
+        vec2 q=vec2(az*15.*cos(el),el*15.);vec2 id=floor(q);vec2 f=fract(q)-.5;float hs=h21(id);
+        vec2 off=(vec2(h21(id+3.),h21(id+7.))-.5)*.6;float sr2=hs>.95?.12:.03+.04*hs;float sd=length(f-off);
         c=mix(c,uFoam,uStars*(1.-smoothstep(sr2-.02,sr2+.02,sd))*step(.35,hs)*(1.-body));
         vec2 cm=vec2(az+.55,el-.75);cm=vec2(cm.x*.9+cm.y*.43,-cm.x*.43+cm.y*.9);
         float tail=step(0.,cm.x)*step(cm.x,.5)*step(abs(cm.y),.022*(1.-cm.x*2.)*(.6+.4*vn(vec2(cm.x*9.,cm.y*160.))));

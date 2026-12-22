@@ -50,7 +50,7 @@ const POSES = {
 };
 // Cuts are described as an arc: the blade starts at v and swings a0 -> a1 about axis.
 // root spins the whole surfer and board, in turns. Contact always falls at t = HIT.
-const HIT = .34, X = [1, 0, 0], Y = [0, 1, 0], F = [0, 0, -1];
+const TURN = Math.PI * 2, HIT = .34, X = [1, 0, 0], Y = [0, 1, 0], F = [0, 0, -1];
 const arc = (axis, a0, a1, o = {}) => ({ axis: V(...axis).normalize(), a0, a1, v: V(...F), c: V(.1, 1.5, -.05), r: .82, root: [0, 0, 0], dur: .42, two: .8, lean: 0, ...o });
 const CUTS = {
   side: [arc([0, 1, .12], -2.4, 2.7, { lean: .3 }), arc([.1, 1, -.2], 2.5, -2.8, { lean: -.3, two: .3 }), arc([0, 1, 0], -1.6, 3.4, { root: [0, 1, 0], dur: .5, two: .1 })],
@@ -60,7 +60,7 @@ const CUTS = {
 const KEYS = { // simple held moves: [pose offsets for right hand, left hand, blade direction, duration]
   parry: { hr: V(.32, 1.62, -.5), hl: V(.3, 1.78, -.72), sw: V(-.85, .55, -.35), dur: .3 },
   deflect: { hr: V(.55, 1.95, -.35), hl: V(.3, 1.6, -.6), sw: V(-.55, .9, -.5), dur: .36, kick: .5 },
-  thrust: { hr0: V(.55, 1.45, .75), hr: V(.12, 1.62, -.88), hl: V(.3, 1.4, .4), sw: V(-.02, .04, -1), dur: .5 },
+  thrust: { hr0: V(.55, 1.45, .75), hr: V(.12, 1.62, -.88), hl: V(.3, 1.4, .4), sw: V(-.02, .04, -1), dur: .56, kick: -1.1, roll: 1 },
   snap: { hr: V(.75, 1.5, .7), hl: V(-.35, 1.0, -.85), sw: V(.8, .3, .6), dur: .45, kick: .3 },
   launch: { hr: V(.55, 2.5, .1), hl: V(.1, 2.4, -.5), sw: V(.1, 1, -.1), dur: .5 },
   stumble: { hr: V(.3, 2.0, .9), hl: V(.5, 2.0, -.4), sw: V(.3, .9, .8), dur: .6, kick: -.6 }
@@ -109,7 +109,7 @@ export class Surfer {
     this.sash = new THREE.Mesh(rg, new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: `void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, uniforms: { c: { value: this.sashC } }, fragmentShader: `uniform vec3 c;void main(){gl_FragColor=vec4(gl_FrontFacing?c:c*vec3(.74,.70,.80),1.);}` }));
     this.sash.frustumCulled = false;
     // blade trail
-    this.TN = 16; this.tr = Array.from({ length: this.TN }, () => [V(), V()]);
+    this.TN = 36; this.tr = Array.from({ length: this.TN }, () => [V(), V()]);
     const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.TN * 6), 3));
     const uv = []; for (let i = 0; i < this.TN; i++) uv.push(i / (this.TN - 1), 0, i / (this.TN - 1), 1);
     tg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
@@ -124,7 +124,7 @@ export class Surfer {
     else a = { ...KEYS[name], key: true };
     this.a = a; this.t = 0; this.wait = wait; this.from = { hr: this.pose.hr.clone(), hl: this.pose.hl.clone(), sw: this.pose.sw.clone() };
   }
-  get cutting() { return !!this.a?.cut && this.t < .85; }
+  get cutting() { return !!this.a?.cut && this.t > .1 && this.t < .74; }
   update(dt, st) {
     const tgt = st.stum ? POSES.stum : st.mode === 'air' ? (st.tuck > .5 ? POSES.tuck : st.vy > 22 ? POSES.rise : st.vy < -16 ? POSES.fall : POSES.hang) : st.crouch ? POSES.crouch : st.tube ? POSES.barrel : POSES.ride, P = this.pose, k = 1 - Math.exp(-dt * (st.mode === 'air' ? 9 : 12));
     for (const n in P) P[n].lerp(tgt[n], k);
@@ -138,7 +138,7 @@ export class Surfer {
     if (this.a && (this.wait -= dt) <= 0) {
       const a = this.a; this.t = Math.min(1, this.t + dt / a.dur); const t = this.t, w = Math.min(1, t / .12) * (t > .78 ? (1 - t) / .22 : 1);
       if (a.key) {
-        const e = Math.min(1, t / .22), e2 = 1 - (1 - e) ** 3, h = a.hr0 ? a.hr0.clone().lerp(a.hr, t < HIT * .6 ? 0 : Math.min(1, (t - HIT * .6) / (HIT * .4))) : a.hr; hr.lerp(h, e2 * w); hl.lerp(a.hl, e2 * w); sw.lerp(a.sw, e2 * w).normalize(); kick = (a.kick || 0) * Math.sin(t * Math.PI);
+        const e = Math.min(1, t / .22), e2 = 1 - (1 - e) ** 3, h = a.hr0 ? a.hr0.clone().lerp(a.hr, t < HIT * .6 ? 0 : Math.min(1, (t - HIT * .6) / (HIT * .4))) : a.hr; hr.lerp(h, e2 * w); hl.lerp(a.hl, e2 * w); sw.lerp(a.sw, e2 * w).normalize(); kick = (a.kick || 0) * Math.sin(t * Math.PI); if (a.roll) root[2] = a.roll * TURN * (t < HIT ? .5 * (t / HIT) ** 2 : .5 + .5 * (1 - (1 - (t - HIT) / (1 - HIT)) ** 3));
       } else {
         // small wind-up, whip through the target, long follow-through
         const e = a.soft ? t * t * (3 - 2 * t) : t < .1 ? -.05 * Math.sin(t / .1 * Math.PI / 2) : t < HIT ? -.05 + .57 * ((t - .1) / (HIT - .1)) ** 2 : .52 + .48 * (1 - (1 - (t - HIT) / (1 - HIT)) ** 3);
@@ -179,8 +179,11 @@ export class Surfer {
     const p = this.sash.geometry.attributes.position; for (let i = 0; i < this.N; i++) { const r = this.rope[i], w = .2 * (1 - i / this.N * .5); p.setXYZ(i * 2, r.x, r.y + w, r.z); p.setXYZ(i * 2 + 1, r.x + w * .4, r.y - w, r.z); }
     p.needsUpdate = true; this.sash.position.copy(pos);
     const tip = this.sword.localToWorld(this.tip.clone()).sub(pos), base = this.sword.localToWorld(this.base.clone()).sub(pos);
-    for (let i = this.TN - 1; i > 0; i--) { this.tr[i][0].copy(this.tr[i - 1][0]); this.tr[i][1].copy(this.tr[i - 1][1]); }
-    this.tr[0][0].copy(tip); this.tr[0][1].copy(base);
+    if (slashing && !this.was) for (const q of this.tr) { q[0].copy(tip); q[1].copy(base); } // a new stroke starts clean
+    this.was = slashing; const t0 = this.tr[0][0].clone(), b0 = this.tr[0][1].clone(), d0 = t0.clone().sub(b0), d1 = tip.clone().sub(base), len = d1.length();
+    for (let s = 1; s <= 3; s++) { // round the arc off between frames
+      const last = this.tr.pop(), u = s / 3; last[1].copy(b0).lerp(base, u); last[0].copy(d0).lerp(d1, u).setLength(len).add(last[1]); this.tr.unshift(last);
+    }
     const tp = this.trail.geometry.attributes.position; this.tr.forEach((q, i) => { tp.setXYZ(i * 2, q[0].x, q[0].y, q[0].z); tp.setXYZ(i * 2 + 1, q[1].x, q[1].y, q[1].z); });
     tp.needsUpdate = true; this.trail.position.copy(pos); const u = this.trail.material.uniforms.k; u.value += ((slashing ? 1 : 0) - u.value) * Math.min(1, dt * 18); this.trail.visible = u.value > .05;
   }

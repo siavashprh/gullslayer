@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { STAGES, SPACE, KINDS } from './config.js';
 import { pick } from './state.js';
-import { W, U, makeWaveData, slotUniforms, makeWave, makeClaws, makeSea, makeSky, makePost } from './wave.js';
+import { W, U, makeWaveData, slotUniforms, makeWave, makeClaws, makeSea, makeSky, makePost, makeSmooth } from './wave.js';
 import { opt } from './settings.js';
 import { paintFuji } from './fuji.js';
 import { Surfer, Bird, Strokes, Particles, Wake, makeTorii, makeBoat, Lanterns, Fish, makeWhale, makeFlotsam, Koi } from './actors.js';
@@ -16,8 +16,8 @@ try { R = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antial
 catch (e) { document.getElementById('nogl').hidden = false; document.getElementById('load').hidden = true; throw e; }
 R.outputColorSpace = THREE.LinearSRGBColorSpace; R.autoClear = false; paintFuji(R, U);
 
-export const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .5, 3000), post = makePost();
-const detail = () => { const d = devicePixelRatio || 1; return opt.picture === 'sharp' ? Math.min(d, 2) : opt.picture === 'fast' ? Math.min(d, 1) * .7 : Math.min(d, 1.5); };
+export const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .5, 3000), post = makePost(), smooth = makeSmooth();
+export const detail = () => { const d = devicePixelRatio || 1; return opt.picture === 'sharp' ? Math.min(d, 2) : opt.picture === 'fast' ? Math.min(d, 1) * .7 : Math.min(d, 1.5); };
 export const view = { w: 1, h: 1, dpr: detail() };
 export const setDetail = () => { view.dpr = detail(); resize(); };
 // slide the picture out from under the menu strip
@@ -57,12 +57,12 @@ export function syncWaves() {
 }
 
 // ---------- drawing ----------
-let rt;
+let rt, rt2;
 export function resize() {
   view.w = innerWidth; view.h = innerHeight; view.small = Math.min(view.w, view.h) < 560; parts.k = view.small ? .5 : 1; strokes.k = view.small ? .58 : 1; const w = Math.max(2, Math.round(view.w * view.dpr)), h = Math.max(2, Math.round(view.h * view.dpr));
-  R.setPixelRatio(view.dpr); R.setSize(view.w, view.h, false); rt?.depthTexture?.dispose(); rt?.dispose();
+  R.setPixelRatio(view.dpr); R.setSize(view.w, view.h, false); rt?.depthTexture?.dispose(); rt?.dispose(); rt2?.dispose(); rt2 = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false }); smooth.uniforms.t.value = rt2.texture; smooth.uniforms.uPx.value.set(1 / rt2.width, 1 / rt2.height);
   rt = new THREE.WebGLRenderTarget(w, h, { samples: window.__TEST ? 0 : 4, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) });
   const p = post.uniforms; p.tC.value = rt.texture; p.tD.value = rt.depthTexture; p.uPx.value.set(1 / w, 1 / h); p.uK.value = Math.max(1, h / 900); cam.aspect = view.w / view.h; view.shift = null; cam.updateProjectionMatrix();
 }
-export function render(what = scene) { R.setRenderTarget(rt); R.clear(); R.render(what, cam); R.setRenderTarget(null); R.render(post.scene, post.cam); }
+export function render(what = scene) { R.setRenderTarget(rt); R.clear(); R.render(what, cam); R.setRenderTarget(rt2); R.render(post.scene, post.cam); R.setRenderTarget(null); R.render(smooth.scene, smooth.cam); }
 addEventListener('resize', resize); resize();

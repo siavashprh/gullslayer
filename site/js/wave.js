@@ -72,7 +72,7 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 export const U = {
   uShift: { value: 0 }, uStars: { value: 0 }, tFuji: { value: null }, tLand: { value: null }, uSunP: { value: new THREE.Vector2(.6, .3) }, uMood: { value: new THREE.Vector4(1, 0, 0, 0) }, uPz: { value: 0 }, uT: { value: 0 },
   uDeep: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uPale: { value: new THREE.Color() },
-  uFoam: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() }, uSkyTop: { value: new THREE.Color() },
+  uFast: { value: 0 }, uFoam: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() }, uSkyTop: { value: new THREE.Color() },
   uCloud: { value: new THREE.Color() }, uFuji: { value: new THREE.Color() }, uSun: { value: new THREE.Color() },
   uInk: { value: new THREE.Color('#14213a') }, uBolt: { value: 0 }, uSeed: { value: 0 }
 };
@@ -108,7 +108,7 @@ export function makeWave(uniforms, rows = 300) {
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
     }`,
     fragmentShader: noiseGLSL + /* glsl */`
-    uniform vec3 uDeep,uMid,uPale,uFoam,uHaze,uInk,uBand;uniform float uA,uT,uStars;uniform vec4 uTint;
+    uniform vec3 uDeep,uMid,uPale,uFoam,uHaze,uInk,uBand;uniform float uA,uT,uStars,uFast;uniform vec4 uTint;
     varying vec3 vP;varying float vU,vPhi,vLip,vD,vC;
     float band(float q,float w){float f=max(fwidth(q),.0001);float d=abs(fract(q)-.5);
       return mix(1.-smoothstep(w-f,w+f,d),w*2.,smoothstep(.35,.9,f));}
@@ -122,10 +122,10 @@ export function makeWave(uniforms, rows = 300) {
       float a=band(q,.10+.19*tw);
       col=mix(col,uMid,a);
       col=mix(col,uPale,band(q+.03,(.10+.19*tw)*.42));
-      col=mix(col,uPale,band(q*3.+.4,.045)*.75*(1.-a));
+      col=mix(col,uPale,band(q*3.+.4,.045)*.75*(1.-a)*(1.-uFast*.9));
       col=mix(col,uDeep*.82,(1.-smoothstep(.0,.5,ph))*.35);
       // threads of water being pulled up the face
-      float th=vn(vec2(z*.55+ph*1.5,ph*5.-uT*2.6)),tf=fwidth(th);col=mix(col,uPale,smoothstep(.74-tf,.74+tf,th)*smoothstep(.1,.5,ph)*(1.-smoothstep(120.,260.,vD))*.8);
+      float th=vn(vec2(z*.55+ph*1.5,ph*5.-uT*2.6)),tf=fwidth(th);col=mix(col,uPale,smoothstep(.74-tf,.74+tf,th)*smoothstep(.1,.5,ph)*(1.-smoothstep(120.,260.,vD))*smoothstep(26.,70.,vD)*(1.-uFast)); // kept off the water near the camera, where it smears
       col=mix(col,uTint.rgb,uTint.a*(.55*a+.2));
       // open sea: contour lines like combed water
       if(vPhi<.35){
@@ -133,7 +133,7 @@ export function makeWave(uniforms, rows = 300) {
         vec3 s=uDeep;float k=.5+.5*sin(z*.05+vP.x*.07);
         s=mix(s,uMid,band(r,.12+.2*k));s=mix(s,uPale,band(r+.02,.03+.07*k));
         float fl=vn(vec2(vP.x*.22,z*.12));float ff=fwidth(fl);
-        s=mix(s,uFoam,smoothstep(.8-ff,.8+ff,fl)*.9);
+        s=mix(s,uFoam,smoothstep(.8-ff,.8+ff,fl)*(1.-.75*uFast));
         // white water boiling where the lip comes down
         float wf=vn(vec2(z*.21+vPhi*2.,vPhi*7.+uT*2.2))*.7+vn(vec2(z*.6,vPhi*16.-uT*3.))*.3,ww=fwidth(wf),wk=smoothstep(.35,.95,vC)*(1.-smoothstep(.0,.55,abs(vPhi+.2)));
         s=mix(s,uFoam,smoothstep(1.02-.75*wk-ww,1.02-.75*wk+ww,wf));
@@ -144,7 +144,7 @@ export function makeWave(uniforms, rows = 300) {
       if(vU>=1.){
         float f1=abs(fract(z*.105+vn(vec2(z*.06,1.))*1.5)-.5)*2.;
         float f2=abs(fract(z*.29+.3)-.5)*2.;
-        float d=uA*(.055+.30*pow(f1,3.5)*(.4+.9*vn(vec2(z*.045,7.)))+.07*pow(f2,2.))+sin(uT*1.5+z*.3)*.25;
+        float d=uA*(.055+.30*pow(f1,3.5)*(.4+.9*vn(vec2(z*.045,7.)))+.07*pow(f2,2.)*(1.-uFast))+sin(uT*1.5+z*.3)*.25;
         if(vU>2.){e=-1.;d=vU>2.5?uA*.4*(1.-smoothstep(2.5,2.56+.10*f1,vU))-2.:4.;}
         float w=max(fwidth(e)*1.2,.12);
         float foam=1.-smoothstep(d-w,d+w,e);
@@ -152,7 +152,7 @@ export function makeWave(uniforms, rows = 300) {
         col=mix(col,uInk,rim*.85);
         vec3 fc=uFoam;
         float curls=vn(vec2(z*.55+uT*.3,vPhi*uA*.5+uT*1.6));
-        fc=mix(fc,uPale,smoothstep(.60,.66,curls)*.75);
+        fc=mix(fc,uPale,smoothstep(.60,.66,curls)*.75*(1.-uFast*.7));
         fc=mix(fc,uMid,(1.-smoothstep(.0,.06,abs(curls-.44)))*.28);
         if(vU>2.5){float bq=z*.045+vU*3.+vn(vec2(z*.03,vU*9.))*1.6;
           col=mix(uDeep,uMid,band(bq,.2));col=mix(col,uPale,band(bq+.03,.06));}
@@ -232,6 +232,7 @@ export function makeClaws(uniforms) {
       float sc=uA*(.10+.13*r*r+.07*curlz(z));
       vec2 t=vec2(-cos(L),sin(L)),n=vec2(sin(L),cos(L));
       float gr=sin(uT*1.5+key*1.7);float ro=(r2-.5)*.7+gr*.16;sc*=1.+.13*sin(uT*1.1+key*2.3);
+      sc*=smoothstep(9.,30.,distance(ring(L,z,0.),cameraPosition)); // foam never fills the lens
       float bn=gr*.22*max(0.,position.x);vec2 pq=vec2(position.x,position.y-bn*position.x);
       vec2 q=vec2(pq.x*cos(ro)-pq.y*sin(ro),pq.x*sin(ro)+pq.y*cos(ro));
       vec3 b=ring(L,z,0.);
@@ -369,7 +370,7 @@ export function makePost() {
       float dist=1./max(max(l,r),max(u,d));
       float ink=smoothstep(.05,.14,lap)*(1.-smoothstep(260.,620.,dist));
       vec3 c=texture2D(tC,v).rgb;
-      c.r=mix(c.r,texture2D(tC,v+uPx*1.1).r,.7);
+      c.r=mix(c.r,texture2D(tC,v+uPx*.7*uK).r,.4);
       ink*=.72+.28*vn(v/uPx*.09);
       c=mix(c,uInk,ink*.92);
       vec2 q=v/uPx;
@@ -380,16 +381,16 @@ export function makePost() {
           c=mix(c,uInk,ln*uRain*.42);}
       }
       vec2 m=v-vec2(.5,.52);m.x*=uPx.y/uPx.x;float ra=length(m),an=atan(m.y,m.x);
-      if(uSpeed>0.){float s=vn(vec2(an*38.,floor(uT*18.)*3.7));
-        c=mix(c,uFoam,step(.80,s)*smoothstep(.42,.85,ra)*uSpeed*.7);}
+      if(uSpeed>0.){float s=vn(vec2(an*30.,floor(uT*6.)*3.7));
+        c=mix(c,uFoam,smoothstep(.82,.86,s)*smoothstep(.62,1.,ra)*uSpeed*.38);}
       // the key-block proof: for an instant only the ink block has been printed
       if(uKey>0.){float lu=dot(c,vec3(.35,.5,.15));float ha=step(.5,fract((q.x+q.y)*.16));vec3 kb=mix(uInk,uFoam,smoothstep(.40,.43,lu));kb=mix(kb,mix(uInk,uFoam,ha),smoothstep(.28,.31,lu)*(1.-smoothstep(.40,.43,lu)));c=mix(c,kb,uKey);}
       // wood grain + paper fibre
       float gr=vn(vec2(q.x*.018+vn(q*.006)*3.,q.y*.33));
       float fi=h21(floor(q*.75))*.5+vn(q*.35)*.5;
-      c*=.955+.05*gr+.045*fi;
+      c*=.962+.05*gr+.022*fi;
       c*=1.-.22*smoothstep(.55,1.1,ra);
-      c=mix(c,vec3(.95,.90,.79),uFlash);
+      c=mix(c,vec3(.95,.90,.79),min(uFlash,.32));
       c=mix(c,vec3(.99,.95,.86),gap);
       gl_FragColor=vec4(c,1.);
     }`
@@ -397,4 +398,14 @@ export function makePost() {
   const scene = new THREE.Scene(), cam = new THREE.Camera();
   const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); q.frustumCulled = false; scene.add(q);
   return { scene, cam, uniforms };
+}
+
+// Last pass: smooths the staircase out of carved lines, so they stop crawling when things move.
+export function makeSmooth() {
+  const uniforms = { t: { value: null }, uPx: { value: new THREE.Vector2() } }, scene = new THREE.Scene(), cam = new THREE.Camera();
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `uniform sampler2D t;uniform vec2 uPx;varying vec2 v;float L(vec3 c){return dot(c,vec3(.299,.587,.114));}
+    void main(){vec3 m=texture2D(t,v).rgb;float M=L(m),a=L(texture2D(t,v+vec2(-1,-1)*uPx).rgb),b=L(texture2D(t,v+vec2(1,-1)*uPx).rgb),c=L(texture2D(t,v+vec2(-1,1)*uPx).rgb),d=L(texture2D(t,v+vec2(1,1)*uPx).rgb);
+      float lo=min(M,min(min(a,b),min(c,d))),hi=max(M,max(max(a,b),max(c,d)));if(hi-lo<max(.05,hi*.11)){gl_FragColor=vec4(m,1.);return;}
+      vec2 g=vec2(-((a+b)-(c+d)),(a+c)-(b+d));float r=max((a+b+c+d)*.03125,.0078),k=1./(min(abs(g.x),abs(g.y))+r);g=clamp(g*k,-8.,8.)*uPx;
+      vec3 A=.5*(texture2D(t,v+g*(-1./6.)).rgb+texture2D(t,v+g/6.).rgb),B=A*.5+.25*(texture2D(t,v-g*.5).rgb+texture2D(t,v+g*.5).rgb);float l=L(B);gl_FragColor=vec4(l<lo||l>hi?A:B,1.);}` })); m.frustumCulled = false; scene.add(m); return { scene, cam, uniforms };
 }

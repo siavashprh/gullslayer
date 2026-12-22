@@ -2,7 +2,7 @@
 // real water is mostly noise shaped by moving air, plus thousands of tiny ringing bubbles.
 import { opt } from './settings.js';
 const RATE = 32000, rand = (a, b) => a + Math.random() * (b - a), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-let ac, master, tune, sfx, seaBus, seaF, room, tubeSend, out, noise, live = null, nextCrash = 0;
+let ac, master, tune, sfx, sfxIn, seaBus, seaF, room, tubeSend, out, noise, live = null, nextCrash = 0;
 const SCALE = [0, 1, 5, 7, 8]; // miyako-bushi, the dark Japanese pentatonic
 const note = n => 146.83 * 2 ** ((SCALE[((n % 5) + 5) % 5] + 12 * Math.floor(n / 5)) / 12);
 
@@ -42,9 +42,11 @@ export function start(context) {
   if (ac && !context) { ac.resume(); return; }
   offline = !!context; try { ac = context || new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
   while (work()); for (const k in raw) buf[k] = raw[k].map(chs => { const b = ac.createBuffer(2, chs[0].length, RATE); chs.forEach((d, i) => b.copyToChannel(d, i)); return b; });
-  const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.connect(ac.destination); const G = v => { const g = ac.createGain(); g.gain.value = v; return g; };
-  master = G(0); tune = G(1); sfx = G(1); seaBus = G(1); for (const g of [tune, sfx]) g.connect(master); master.connect(comp); out = sfx;
-  seaF = ac.createBiquadFilter(); seaF.type = 'lowpass'; seaF.frequency.value = 16000; seaF.Q.value = .4; seaBus.connect(seaF); seaF.connect(master);
+  const G = v => { const g = ac.createGain(); g.gain.value = v; return g; }, squeeze = (thr, knee, ratio, att, rel) => { const c = ac.createDynamicsCompressor(); c.threshold.value = thr; c.knee.value = knee; c.ratio.value = ratio; c.attack.value = att; c.release.value = rel; return c; }, tone = (type, f, g = 0, q = .5) => { const x = ac.createBiquadFilter(); x.type = type; x.frequency.value = f; x.gain.value = g; x.Q.value = q; return x; }, chain = (...l) => { for (let i = 1; i < l.length; i++) l[i - 1].connect(l[i]); };
+  // the end of the desk: a light squeeze, a limiter, and a soft ceiling nothing gets past
+  const comp = squeeze(-18, 18, 2.5, .01, .25), ceil = ac.createWaveShaper(), cv = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = i / 1024 - 1, a = Math.abs(x); cv[i] = Math.sign(x) * (a < .6 ? a : .6 + .32 * Math.tanh((a - .6) / .32)); } ceil.curve = cv; chain(comp, G(.52), squeeze(-6, 4, 16, .002, .12), G(1.35), ceil, ac.destination);
+  master = G(0); tune = G(1); sfx = G(1); seaBus = G(1); for (const g of [tune, sfx]) g.connect(master); master.connect(comp); sfxIn = G(1); chain(sfxIn, tone('highshelf', 2800, -8), tone('lowpass', 8500), squeeze(-20, 14, 5, .003, .16), G(.42), sfx); out = sfxIn; // blades lose their sting, and a pile of hits stays one size
+  seaF = ac.createBiquadFilter(); seaF.type = 'lowpass'; seaF.frequency.value = 9500; seaF.Q.value = .4; seaBus.connect(seaF); seaF.connect(master);
   // open-air room, and the hollow ring inside a barrel
   const ir = ac.createBuffer(2, ac.sampleRate * 1.5, ac.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < d.length; i++) { const t = i / d.length; lp += ((Math.random() * 2 - 1) - lp) * (.7 - .55 * t); d[i] = lp * (1 - t) ** 3; } }
   const conv = ac.createConvolver(); conv.buffer = ir; room = G(.16); room.connect(conv); conv.connect(seaF); tubeSend = G(0); const hollow = ac.createBiquadFilter(); hollow.type = 'peaking'; hollow.frequency.value = 340; hollow.Q.value = 1.6; hollow.gain.value = 9; tubeSend.connect(hollow); hollow.connect(conv);
@@ -59,10 +61,11 @@ export function levels() {
 }
 export function pause(p) { if (ac) p ? ac.suspend() : ac.resume(); }
 // one-shot water, placed left or right, with a little of the room on it
+let wet = 1;
 function water(k, v, { rate = 1, pan = 0, at = 0 } = {}) {
-  const s = ac.createBufferSource(), g = ac.createGain(), p = ac.createStereoPanner(), l = buf[k]; s.buffer = l[Math.floor(Math.random() * l.length)]; s.playbackRate.value = rate * rand(.94, 1.06); g.gain.value = v; p.pan.value = clamp(pan, -1, 1); s.connect(g); g.connect(p); p.connect(seaBus); p.connect(room); s.start(ac.currentTime + at);
+  const s = ac.createBufferSource(), g = ac.createGain(), p = ac.createStereoPanner(), l = buf[k]; s.buffer = l[Math.floor(Math.random() * l.length)]; s.playbackRate.value = rate * rand(.94, 1.06); g.gain.value = v * wet; p.pan.value = clamp(pan, -1, 1); s.connect(g); g.connect(p); p.connect(seaBus); p.connect(room); s.start(ac.currentTime + at);
 }
-function under() { const t = ac.currentTime, f = seaF.frequency; dunk = t + 1.1; f.cancelScheduledValues(t); f.setTargetAtTime(260, t, .04); f.setTargetAtTime(14000, t + .95, .25); }
+function under() { const t = ac.currentTime, f = seaF.frequency; dunk = t + 1.1; f.cancelScheduledValues(t); f.setTargetAtTime(260, t, .04); f.setTargetAtTime(9500, t + .95, .25); }
 let dunk = 0, offline = false;
 // called every step with how the surfer is moving
 export function ambience(a) {
@@ -72,16 +75,18 @@ export function ambience(a) {
   const e = a.air ? 0 : clamp(a.slip / 15, 0, 1.2); to(L.edge.g, e * .42, .05); to(L.edge.p, clamp(a.steer * .6, -.7, .7), .1);
   to(L.lap.g, a.air ? .03 * near : .20 * (1 - .6 * sp), .2);
   const w = a.air ? .35 + .65 * clamp(Math.abs(a.fall) / 55, 0, 1) : .08 * sp; to(L.wind.g, w * .55, .2); to(L.wind.F[0].frequency, 320 + 620 * w + 60 * Math.sin(t * 1.7), .3); to(L.whistle.g, a.air ? w * w * .16 : 0, .25); to(L.whistle.F[0].frequency, 700 + 900 * w, .3);
-  if (t > dunk) to(seaF.frequency, a.tube ? 2600 : 16000 - 10500 * far, .25); to(tubeSend.gain, a.tube ? .85 : 0, .2);
+  if (t > dunk) to(seaF.frequency, a.tube ? 2600 : 9500 - 5000 * far, .25); to(tubeSend.gain, a.tube ? .85 : 0, .2);
   if (t > nextCrash) { nextCrash = t + rand(1.6, 4.2); water('crash', rand(.16, .42) * (1 - .5 * far) * (a.quiet ? .5 : 1), { rate: rand(.75, 1.15), pan: rand(-.9, -.1) }); if (Math.random() < .3) water('crash', .13, { rate: .7, pan: rand(.3, .9), at: rand(.3, .9) }); }
 }
 export function silence() { if (!live) return; const t = ac.currentTime; for (const k in live) live[k].g.setTargetAtTime(k === 'roarL' ? .14 : k === 'lap' ? .12 : 0, t, .5); tubeSend.gain.setTargetAtTime(0, t, .3); }
 
 function env(g, t, a, v, d) { g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); }
-function hiss(t, type, f0, f1, v, d, q = 1) { const s = ac.createBufferSource(); s.buffer = noise; const F = ac.createBiquadFilter(), g = ac.createGain(); F.type = type; F.Q.value = q; F.frequency.setValueAtTime(f0, t); F.frequency.exponentialRampToValueAtTime(f1, t + d); env(g, t, .006, v, d); s.connect(F); F.connect(g); g.connect(out); s.start(t, Math.random()); s.stop(t + d + .1); }
-function drum(t, f, v, d = .45) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(f * 2.1, t); o.frequency.exponentialRampToValueAtTime(f, t + .07); env(g, t, .003, v, d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + .1); hiss(t, 'lowpass', 1800, 300, v * .35, .06); }
+function hiss(t, type, f0, f1, v, d, q = 1) { if (type === 'highpass') { type = 'bandpass'; f0 *= .6; f1 *= .6; q = .7; } const s = ac.createBufferSource(); s.buffer = noise; const F = ac.createBiquadFilter(), g = ac.createGain(); F.type = type; F.Q.value = q; F.frequency.setValueAtTime(f0, t); F.frequency.exponentialRampToValueAtTime(f1, t + d); env(g, t, .014, v, d); s.connect(F); F.connect(g); g.connect(out); s.start(t, Math.random()); s.stop(t + d + .1); }
+function drum(t, f, v, d = .45) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(f * 2.1, t); o.frequency.exponentialRampToValueAtTime(f, t + .07); env(g, t, .007, v, d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + .1); hiss(t, 'lowpass', 1200, 300, v * .22, .06); }
 function pluck(t, f, v, d = .9) { const o = ac.createOscillator(), o2 = ac.createOscillator(), F = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o2.type = 'triangle'; o.frequency.setValueAtTime(f * 1.012, t); o.frequency.exponentialRampToValueAtTime(f, t + .05); o2.frequency.value = f * 2; F.type = 'lowpass'; F.frequency.setValueAtTime(Math.min(9000, f * 9), t); F.frequency.exponentialRampToValueAtTime(f * 1.5, t + d * .6); env(g, t, .003, v, d); o.connect(F); o2.connect(F); F.connect(g); g.connect(out); for (const x of [o, o2]) { x.start(t); x.stop(t + d + .1); } }
 
+// measured, so that every sound sits at the level its moment deserves
+export const TRIM = { whale: .5, tako: .7, wipe: .7, sheathe: .75, slam: .75, land: .6, launch: .65, spray: .45, wreck: .75, dive: .5, boom: .85, end: .85, draw: .85, breakPosture: .85, warn: .7, tell: .75, perfect: .75, hit: .9, clang: .75, parry: 1.25, slash: 1.3, guard: 2.6, swoop: 1.8, rip: 2 }, heard = {};
 export const fx = new Proxy({
   slash() { hiss(ac.currentTime, 'bandpass', 5200, 900, .5, .16, 1.4); },
   tick() { hiss(ac.currentTime, 'bandpass', 1900, 1500, .13, .035, 6); },
@@ -106,10 +111,10 @@ export const fx = new Proxy({
   guard() { hiss(ac.currentTime, 'bandpass', 2600, 3800, .16, .07, 3); },
   tell() { const t = ac.currentTime; pluck(t, 1174, .2, .35); pluck(t + .09, 1244, .2, .5); },
   swoop() { hiss(ac.currentTime, 'bandpass', 700, 3200, .35, .4, 2); },
-  parry(big) { const t = ac.currentTime; for (const [f, v, d] of [[2210, .16, .9], [3340, .13, .7], [5120, .08, .5], [1105, .1, .4]]) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(f * 1.02, t); o.frequency.exponentialRampToValueAtTime(f, t + .04); env(g, t, .001, v, d); o.connect(g); g.connect(master); o.start(t); o.stop(t + d + .1); } hiss(t, 'highpass', 5000, 7500, .5, .06); drum(t, big ? 70 : 140, .6, .2); },
+  parry(big) { const t = ac.currentTime; for (const [f, v, d] of [[2210, .16, .9], [3340, .13, .7], [5120, .08, .5], [1105, .1, .4]]) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(f * 1.02, t); o.frequency.exponentialRampToValueAtTime(f, t + .04); env(g, t, .001, v, d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + .1); } hiss(t, 'highpass', 5000, 7500, .5, .06); drum(t, big ? 70 : 140, .6, .2); },
   hurt() { const t = ac.currentTime; drum(t, 75, 1, .3); hiss(t, 'lowpass', 1400, 200, .6, .25); pluck(t, note(1), .3, .6); },
   breakPosture() { const t = ac.currentTime; drum(t, 46, 1, .9); for (let i = 0; i < 4; i++) pluck(t + i * .05, note(12 - i * 2), .22, .8); hiss(t, 'highpass', 3000, 6000, .4, .3); },
-  clang() { const t = ac.currentTime; for (const f of [1870, 2610, 3990]) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; env(g, t, .002, .11, .5); o.connect(g); g.connect(master); o.start(t); o.stop(t + .6); } },
+  clang() { const t = ac.currentTime; for (const f of [1870, 2610, 3990]) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; env(g, t, .002, .11, .5); o.connect(g); g.connect(out); o.start(t); o.stop(t + .6); } },
   boom() { const t = ac.currentTime; drum(t, 42, 1, .9); hiss(t, 'lowpass', 3000, 120, .7, .7); water('crash', .5, { rate: 1.2 }); },
   launch(p) { const t = ac.currentTime; water('spray', .75, { rate: .85 }); water('splash', .35 + p * .25, { rate: 1.15 }); hiss(t, 'bandpass', 300, 1900, .16 + p * .14, .7, .8); drum(t, 65, .8, .5); },
   land(p) { const t = ac.currentTime; water('splash', 1.05, { rate: p ? .95 : .82 }); water('spray', .4, { rate: .8, at: .08 }); drum(t, 52, .75, .4); if (p) [5, 7, 10].forEach((n, i) => pluck(t + i * .06, note(n), .25)); },
@@ -117,9 +122,12 @@ export const fx = new Proxy({
   gate(n) { const t = ac.currentTime; pluck(t, note(8 + n), .26); pluck(t + .07, note(10 + n), .22); },
   bank() { const t = ac.currentTime;[0, 3, 5, 8].forEach((n, i) => pluck(t + i * .07, note(5 + n), .24, 1.2)); },
   warn() { const t = ac.currentTime; drum(t, 90, .7, .2); drum(t + .16, 90, .7, .2); drum(t + .32, 110, .8, .3); },
-  screech() { const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(), F = ac.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(1500, t + .15); o.frequency.exponentialRampToValueAtTime(420, t + .9); F.type = 'bandpass'; F.frequency.value = 1700; F.Q.value = 1.5; env(g, t, .05, .4, .9); o.connect(F); F.connect(g); g.connect(master); o.start(t); o.stop(t + 1.1); },
+  screech() { const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(), F = ac.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(1500, t + .15); o.frequency.exponentialRampToValueAtTime(420, t + .9); F.type = 'bandpass'; F.frequency.value = 1700; F.Q.value = 1.5; env(g, t, .05, .4, .9); o.connect(F); F.connect(g); g.connect(out); o.start(t); o.stop(t + 1.1); },
   end() { const t = ac.currentTime;[0, 1, 2, 5, 7, 10].forEach((n, i) => pluck(t + i * .14, note(n), .26, 1.8)); drum(t + .9, 50, .9, 1); }
-}, { get: (o, k) => (...a) => { if (ac && (ac.state === 'running' || offline)) try { o[k](...a); } catch { } } });
+}, { get: (o, k) => (...a) => {
+  if (!ac || ac.state !== 'running' && !offline) return; const t = ac.currentTime; if (!offline && t - (heard[k] ?? -9) < .05) return; heard[k] = t; // the same sound twice at once is only louder, never better
+  const g = ac.createGain(); g.gain.value = wet = TRIM[k] ?? 1; g.connect(sfxIn); out = g; try { o[k](...a); } catch { } finally { out = sfxIn; wet = 1; }
+} });
 
 // Sequencer: taiko plus sparse strings, denser as the run escalates.
 let next = 0, step = 0, pace = .144;
@@ -130,7 +138,7 @@ export const click = at => { if (ac) { drum(at, 190, .7, .1); } }; export const 
 const BIG = [1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0], BIG2 = [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0], RIM = [0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1];
 const MEL = [5, null, null, 7, null, 8, null, null, 7, null, 5, null, 3, null, null, null, 5, null, 8, null, 10, null, null, 8, 7, null, null, 6, 5, null, null, null];
 export function music(level) {
-  if (!ac || ac.state !== 'running') return; out = tune; try { bars(level); } finally { out = sfx; }
+  if (!ac || ac.state !== 'running') return; out = tune; try { bars(level); } finally { out = sfxIn; }
 }
 function bars(level) {
   const t = ac.currentTime; if (next < t) next = t + .05;

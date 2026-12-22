@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { G, V, rnd } from './state.js';
 import { W, surf, phiOfX } from './wave.js';
 import { parts, cam } from './world.js';
+const _c = new THREE.Vector3();
 import { fx } from './audio.js';
 
 const FLESH = { fish: 0, wood: 1, paper: 2 };
@@ -48,7 +49,7 @@ export function debrisStep(dt) {
   for (const d of live) {
     d.t += dt; d.v.y -= 30 * dt; const p = d.m.position; p.addScaledVector(d.v, dt); d.m.rotation.x += d.w.x * dt; d.m.rotation.y += d.w.y * dt; d.m.rotation.z += d.w.z * dt;
     if (d.v.y < 0 && p.x > W.cur.ox - W.cur.a) { const y = surf(phiOfX(p.x), p.z, _p).y; if (p.y < y) { if (!d.wet) { d.wet = true; if (Math.abs(p.z - G.S.z) < 70) { parts.burst(p, 7, 9, 1.1, .7, 0, V(0, 10, d.v.z * .4)); } } p.y = y; d.v.y = 0; d.v.multiplyScalar(Math.exp(-3 * dt)); d.w.multiplyScalar(Math.exp(-4 * dt)); d.t += dt; } }
-    d.m.visible = p.distanceToSquared(cam.position) > 90; d.m.scale.setScalar(Math.min(1, (d.life - d.t) * 3.5));
+    { const g = d.m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); _c.copy(g.boundingSphere.center); d.m.localToWorld(_c); d.m.visible = _c.distanceTo(cam.position) > 7 + g.boundingSphere.radius * d.m.scale.x * 1.15; } // measured from its middle, so long pieces never cross the lens d.m.scale.setScalar(Math.min(1, (d.life - d.t) * 3.5));
   }
   live = live.filter(d => d.t < d.life || (drop(d), false));
 }

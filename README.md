@@ -1,8 +1,7 @@
 # Gullslayer
 
 A 3D arcade surfing game drawn like a Hokusai woodblock print. Launch off the wave, chain sword cuts through gulls,
-deflect their dives, jump from wave to wave, and duel the albatross. Three.js, no build step, and no assets apart from the water, which is made from field recordings
-(`tools/water.py`; credits in `site/snd/CREDITS.md`).
+deflect their dives, jump from wave to wave, and duel the albatross. Three.js, no build step, no asset files.
 
 Run it: `npm start` (any static server pointed at `site` works too).
 

@@ -103,7 +103,7 @@ export function clearProps(soft) { const S = G.S; S.run = null; S.front = undefi
 function runStep(dt) {
   const S = G.S, r = S.run;
   // the sea is planned about 300 metres ahead, so nothing has to appear in front of you
-  if (S.mode !== 'wipe' && !S.final && !S.transfer && !takoBusy() && (S.runCool -= dt) <= 0) { if (S.front === undefined || S.front > S.z - 30) S.front = S.z; if (S.z - S.front < 230) nextSet(S.time < 1.5 ? S.z - 62 : Math.min(S.front - rnd(55, 105), S.z - 190)); }
+  if (S.mode !== 'wipe' && !S.final && !S.transfer && !takoBusy() && (S.runCool -= dt) <= 0) { if (S.front === undefined || S.front > S.z - 30) S.front = S.z; if (S.z - S.front < 230) nextSet(!S.lastSet && S.time < 1.5 ? S.z - 62 : Math.min(S.front - rnd(55, 105), S.z - 190)); }
   if (r) {
     if (S.mode === 'wave') { // a light current runs along the line, so holding it feels like a groove. Steering away breaks it.
       const want = runTarget(), d = want - S.phi, m = Math.abs(d) * arcLen(S.phi, S.z); if (S.z < r.z0 + 45 && m < 18 && !(G.I.x && Math.sign(-G.I.x) !== Math.sign(d) && m > 9)) { S.phi += clamp(d * 3.6, -.75, .75) * dt; S.th += clamp(Math.atan2((runTarget(8) - want) * arcLen(S.phi, S.z), 8) - S.th, -1, 1) * 2.6 * dt; }

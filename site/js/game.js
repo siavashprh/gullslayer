@@ -46,7 +46,7 @@ export function step(real) {
 
   if (S.mode === 'wave') { skin(S.phi, S.z, hero.g.position); hero.g.position.addScaledVector(S.normal, .16 + .42 * Math.sin(S.th) ** 2 * clamp(S.phi, 0, 1)); hero.rode = (hero.rode ?? 0) + (1 - (hero.rode ?? 0)) * Math.min(1, dt * 12); hero.g.position.lerpVectors(S.pos, hero.g.position.clone(), hero.rode); } else { hero.g.position.copy(S.pos); hero.rode = 0; } hero.update(S.sp ? real : dt, { mode: S.mode, crouch: G.I.jump, steer: S.mode === 'wave' ? S.steer : 0, comp: S.comp, load: S.mode === 'wave' ? S.load : 0, tuck: S.tuck, vy: S.vy, tube: S.inTube, stum: S.stum > 0, tumble: S.mode === 'wipe' ? S.wipeT : 0, next: nextNote() });
   hero.after(dt, hero.g.position.clone()); hero.g.visible = !(S.safe > 0 && S.time > 2 && S.mode !== 'wipe' && Math.floor(S.time * 14) % 2);
-  if (Math.abs(S.wakeZ - S.z) > 1.1) { S.wakeZ = S.z; const p = hero.g.position.clone().addScaledVector(S.normal, .14).add(V(0, 0, 2)), w = 1.5 + Math.min(1.6, Math.abs(S.slip) * .07); wake.push(p.clone().addScaledVector(S.tan, w), p.clone().addScaledVector(S.tan, -w), S.mode === 'wave'); }
+  if (Math.abs(S.wakeZ - S.z) > 1.1) { S.wakeZ = S.z; const p = hero.g.position.clone().addScaledVector(S.normal, .42).add(V(0, 0, 2)), w = 1.5 + Math.min(1.6, Math.abs(S.slip) * .07); wake.push(p.clone().addScaledVector(S.tan, w), p.clone().addScaledVector(S.tan, -w), S.mode === 'wave'); }
   parts.update(dt); strokes.update(real, cam);
 
   const climb = S.mode === 'air' || S.phi > .8 && S.vs > 0; S.open = damp(S.open, climb ? 1 : 0, climb ? 6 : 1.3, dt); W.cur.open = S.open; syncWaves(); bandUniform(); U.uPz.value = S.z; U.uT.value = S.time;

@@ -68,17 +68,14 @@ function water(k, v, { rate = 1, pan = 0, at = 0 } = {}) {
 function under() { const t = ac.currentTime, f = seaF.frequency; dunk = t + 1.1; f.cancelScheduledValues(t); f.setTargetAtTime(260, t, .04); f.setTargetAtTime(9500, t + .95, .25); }
 let dunk = 0, offline = false;
 // called every step with how the surfer is moving
-export function ambience(a) {
-  if (!live || ac.state === 'suspended' && !a.offline) return; const t = ac.currentTime, L = live, to = (p, v, k = .12) => p.setTargetAtTime(v, t, k), sp = clamp(a.speed, 0, 1.3), far = a.air ? clamp(a.height / 90, 0, 1) : 0, near = 1 - far;
-  to(L.roarL.g, (a.air ? .26 : .34 + .12 * a.up) * (1 - .55 * far), .25); to(L.roarR.g, (a.air ? .2 : .17) * (1 - .5 * far), .25);
-  to(L.rush.g, a.air ? 0 : .15 + .30 * sp + .08 * a.load, a.air ? .05 : .1); to(L.rush.s.playbackRate, .78 + .42 * sp, .2);
-  const e = a.air ? 0 : clamp(a.slip / 15, 0, 1.2); to(L.edge.g, e * .42, .05); to(L.edge.p, clamp(a.steer * .6, -.7, .7), .1);
-  to(L.lap.g, a.air ? .03 * near : .20 * (1 - .6 * sp), .2);
-  const w = a.air ? .35 + .65 * clamp(Math.abs(a.fall) / 55, 0, 1) : .08 * sp; to(L.wind.g, w * .55, .2); to(L.wind.F[0].frequency, 320 + 620 * w + 60 * Math.sin(t * 1.7), .3); to(L.whistle.g, a.air ? w * w * .16 : 0, .25); to(L.whistle.F[0].frequency, 700 + 900 * w, .3);
-  if (t > dunk) to(seaF.frequency, a.tube ? 2600 : 9500 - 5000 * far, .25); to(tubeSend.gain, a.tube ? .85 : 0, .2);
-  if (t > nextCrash) { nextCrash = t + rand(1.6, 4.2); water('crash', rand(.16, .42) * (1 - .5 * far) * (a.quiet ? .5 : 1), { rate: rand(.75, 1.15), pan: rand(-.9, -.1) }); if (Math.random() < .3) water('crash', .13, { rate: .7, pan: rand(.3, .9), at: rand(.3, .9) }); }
+export function ambience(a) { // one body of water, plus the board through it. In the air it steps back and leaves room for the blade.
+  if (!live || ac.state === 'suspended' && !a.offline) return; const t = ac.currentTime, L = live, to = (p, v, k = .5) => p.setTargetAtTime(v, t, k), sp = clamp(a.speed, 0, 1.2);
+  to(L.roarL.g, a.air ? .07 : .22, .6); to(L.rush.g, a.air ? 0 : .07 + .17 * sp + .10 * clamp(a.slip / 15, 0, 1), a.air ? .15 : .35); to(L.rush.s.playbackRate, .78 + .3 * sp, .4); to(L.roarL.p, 0, .5);
+  for (const k of ['roarR', 'edge', 'lap', 'wind', 'whistle']) to(L[k].g, 0, .3);
+  if (t > dunk) to(seaF.frequency, a.tube ? 2400 : 8000, .3); to(tubeSend.gain, a.tube ? .4 : 0, .3);
+  if (t > nextCrash) { nextCrash = t + rand(9, 16); if (!a.air) water('crash', rand(.14, .24), { rate: rand(.75, .95), pan: rand(-.6, 0) }); }
 }
-export function silence() { if (!live) return; const t = ac.currentTime; for (const k in live) live[k].g.setTargetAtTime(k === 'roarL' ? .14 : k === 'lap' ? .12 : 0, t, .5); tubeSend.gain.setTargetAtTime(0, t, .3); }
+export function silence() { if (!live) return; const t = ac.currentTime; for (const k in live) live[k].g.setTargetAtTime(k === 'roarL' ? .13 : 0, t, .5); tubeSend.gain.setTargetAtTime(0, t, .3); }
 
 function env(g, t, a, v, d) { g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); }
 function hiss(t, type, f0, f1, v, d, q = 1) { if (type === 'highpass') { type = 'bandpass'; f0 *= .6; f1 *= .6; q = .7; } const s = ac.createBufferSource(); s.buffer = noise; const F = ac.createBiquadFilter(), g = ac.createGain(); F.type = type; F.Q.value = q; F.frequency.setValueAtTime(f0, t); F.frequency.exponentialRampToValueAtTime(f1, t + d); env(g, t, .014, v, d); s.connect(F); F.connect(g); g.connect(out); s.start(t, Math.random()); s.stop(t + d + .1); }
@@ -90,44 +87,50 @@ export const TRIM = { whale: .5, tako: .7, wipe: .7, sheathe: .75, slam: .75, la
 export const fx = new Proxy({
   slash() { hiss(ac.currentTime, 'bandpass', 5200, 900, .5, .16, 1.4); },
   tick() { hiss(ac.currentTime, 'bandpass', 1900, 1500, .13, .035, 6); },
-  roll() { const t = ac.currentTime; for (let i = 0; i < 5; i++) drum(t + i * .055, 95 + i * 14, .35 + i * .09, .16); drum(t + .3, 55, .9, .5); },
-  full() { const t = ac.currentTime; [5, 10, 12].forEach((n, i) => pluck(t + i * .07, note(n), .2, 1)); drum(t, 70, .6, .4); },
+  roll() { const t = ac.currentTime; drum(t, 95, .6, .2); drum(t + .14, 62, .8, .4); },
+  full() { const t = ac.currentTime; [5, 12].forEach((n, i) => pluck(t + i * .09, note(n), .22, 1)); },
   draw() { const t = ac.currentTime; hiss(t, 'highpass', 3000, 9000, .4, .5, 3); drum(t, 40, 1, 1.2); under(); },
   inkCut(n) { const t = ac.currentTime; hiss(t, 'bandpass', 6000, 1100, .45, .11, 1.6); drum(t, 90 + (n % 8) * 14, .5, .1); pluck(t, note(3 + n % 15), .16, .4); },
-  sheathe() { const t = ac.currentTime; hiss(t, 'highpass', 6000, 9500, .35, .04, 4); drum(t + .1, 38, 1, 1.3); hiss(t + .1, 'lowpass', 5000, 90, .9, .9); water('crash', .9, { rate: .9, at: .08 }); [0, 5, 7, 12, 15].forEach((n, i) => pluck(t + .12 + i * .03, note(n), .24, 1.8)); },
-  slam() { const t = ac.currentTime; drum(t, 44, 1, .6); water('splash', 1, { rate: .75 }); hiss(t, 'lowpass', 900, 150, .5, .3); },
+  sheathe() { const t = ac.currentTime; drum(t + .06, 40, 1, 1.1); [0, 7, 12].forEach((n, i) => pluck(t + .08 + i * .05, note(n), .26, 1.8)); },
+  slam() { const t = ac.currentTime; drum(t, 44, 1, .5); water('splash', .7, { rate: .75 }); },
   tako() { const t = ac.currentTime; for (const [f, v] of [[70, .5], [93, .35], [141, .2]]) { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * .72, t + 1.3); const F = ac.createBiquadFilter(); F.type = 'lowpass'; F.frequency.setValueAtTime(300, t); F.frequency.linearRampToValueAtTime(1100, t + .4); F.frequency.linearRampToValueAtTime(200, t + 1.4); env(g, t, .15, v, 1.3); o.connect(F); F.connect(g); g.connect(out); o.start(t); o.stop(t + 1.6); } water('crash', .8, { rate: .8 }); },
   rip() { hiss(ac.currentTime, 'bandpass', 2600, 4200, .16, .09, 2.5); },
   dull() { const t = ac.currentTime; drum(t, 95, .4, .1); hiss(t, 'lowpass', 700, 250, .25, .08); },
-  perfect(n) { const t = ac.currentTime; pluck(t, note(10 + Math.min(n, 12) % 13), .2, .9); hiss(t, 'highpass', 6500, 9000, .14, .12); },
-  hit(n, q = 1) { n = Math.min(n, 9); const t = ac.currentTime; hiss(t, 'highpass', 2500, 5000, .4, .1); drum(t, 120, .5, .16); pluck(t, note(5 + n), .32); if (n > 2) pluck(t + .03, note(8 + n), .15); },
+  perfect() { }, // the higher string says it
+  hit(n, q = 1) { pluck(ac.currentTime, note(5 + Math.min(n, 9) + (q > 1 ? 5 : 0)), q > 1 ? .34 : .28, q > 1 ? 1 : .6); }, // one string, in key, climbing with the chain
   dive() { water('splash', .5, { rate: rand(1.3, 1.7), pan: rand(-.5, .5) }); },
-  wood(n) { const t = ac.currentTime; drum(t, 150 + Math.min(n, 9) * 22, .55, .09); hiss(t, 'bandpass', 1500, 600, .4, .08, 1.6); hiss(t + .02, 'bandpass', 3200, 1500, .2, .1, 2); pluck(t, note(4 + Math.min(n, 10)), .13, .4); },
-  wreck() { const t = ac.currentTime; drum(t, 60, 1, .4); for (let i = 0; i < 6; i++) hiss(t + i * .035 + Math.random() * .02, 'bandpass', rand(700, 2600), rand(300, 900), .4, rand(.05, .14), 2); water('splash', .8, { rate: .8 }); },
-  whale() { water('crash', .9, { rate: .7, pan: .6, at: 0 }); water('splash', .8, { rate: .5, pan: .6 }); },
+  wood(n) { const t = ac.currentTime; drum(t, 150 + Math.min(n, 9) * 22, .55, .09); hiss(t, 'bandpass', 1500, 600, .3, .07, 1.6); },
+  wreck() { const t = ac.currentTime; drum(t, 60, 1, .35); for (let i = 0; i < 3; i++) hiss(t + i * .06, 'bandpass', rand(700, 1800), rand(300, 700), .35, .1, 2); },
+  whale() { water('crash', .5, { rate: .7, pan: .6 }); },
   lantern(n) { pluck(ac.currentTime, note(5 + n % 10), .11, .45); },
-  boon() { const t = ac.currentTime;[0, 5, 7, 10, 12].forEach((n, i) => pluck(t + i * .08, note(3 + n), .24, 1.4)); drum(t, 55, .7, .6); },
+  boon() { const t = ac.currentTime; [0, 5, 10].forEach((n, i) => pluck(t + i * .1, note(3 + n), .24, 1.3)); },
   spray() { water('spray', .85, { rate: rand(.9, 1.2) }); },
   guard() { hiss(ac.currentTime, 'bandpass', 2600, 3800, .16, .07, 3); },
-  tell() { const t = ac.currentTime; pluck(t, 1174, .2, .35); pluck(t + .09, 1244, .2, .5); },
+  tell() { pluck(ac.currentTime, 1174, .22, .45); },
   swoop() { hiss(ac.currentTime, 'bandpass', 700, 3200, .35, .4, 2); },
-  parry(big) { const t = ac.currentTime; for (const [f, v, d] of [[2210, .16, .9], [3340, .13, .7], [5120, .08, .5], [1105, .1, .4]]) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(f * 1.02, t); o.frequency.exponentialRampToValueAtTime(f, t + .04); env(g, t, .001, v, d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + .1); } hiss(t, 'highpass', 5000, 7500, .5, .06); drum(t, big ? 70 : 140, .6, .2); },
-  hurt() { const t = ac.currentTime; drum(t, 75, 1, .3); hiss(t, 'lowpass', 1400, 200, .6, .25); pluck(t, note(1), .3, .6); },
-  breakPosture() { const t = ac.currentTime; drum(t, 46, 1, .9); for (let i = 0; i < 4; i++) pluck(t + i * .05, note(12 - i * 2), .22, .8); hiss(t, 'highpass', 3000, 6000, .4, .3); },
-  clang() { const t = ac.currentTime; for (const f of [1870, 2610, 3990]) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; env(g, t, .002, .11, .5); o.connect(g); g.connect(out); o.start(t); o.stop(t + .6); } },
-  boom() { const t = ac.currentTime; drum(t, 42, 1, .9); hiss(t, 'lowpass', 3000, 120, .7, .7); water('crash', .5, { rate: 1.2 }); },
-  launch(p) { const t = ac.currentTime; water('spray', .75, { rate: .85 }); water('splash', .35 + p * .25, { rate: 1.15 }); hiss(t, 'bandpass', 300, 1900, .16 + p * .14, .7, .8); drum(t, 65, .8, .5); },
-  land(p) { const t = ac.currentTime; water('splash', 1.05, { rate: p ? .95 : .82 }); water('spray', .4, { rate: .8, at: .08 }); drum(t, 52, .75, .4); if (p) [5, 7, 10].forEach((n, i) => pluck(t + i * .06, note(n), .25)); },
-  wipe() { const t = ac.currentTime; water('splash', 1.2, { rate: .62 }); water('crash', .8, { rate: .9, at: .12 }); drum(t, 38, .9, .9); pluck(t, note(-4), .3, 1.5); under(); },
-  gate(n) { const t = ac.currentTime; pluck(t, note(8 + n), .26); pluck(t + .07, note(10 + n), .22); },
-  bank() { const t = ac.currentTime;[0, 3, 5, 8].forEach((n, i) => pluck(t + i * .07, note(5 + n), .24, 1.2)); },
-  warn() { const t = ac.currentTime; drum(t, 90, .7, .2); drum(t + .16, 90, .7, .2); drum(t + .32, 110, .8, .3); },
+  parry(big) { const t = ac.currentTime; for (const [f, v, d] of [[1105, .2, .8], [2210, .12, .5]]) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(f * 1.02, t); o.frequency.exponentialRampToValueAtTime(f, t + .04); env(g, t, .002, v, d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + .1); } if (big) drum(t, 70, .5, .2); },
+  hurt() { const t = ac.currentTime; drum(t, 75, 1, .3); pluck(t, note(1), .3, .6); },
+  breakPosture() { const t = ac.currentTime; drum(t, 46, 1, .8); [12, 8].forEach((n, i) => pluck(t + i * .09, note(n), .24, .9)); },
+  clang() { const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 1870; env(g, t, .002, .14, .35); o.connect(g); g.connect(out); o.start(t); o.stop(t + .5); },
+  boom() { const t = ac.currentTime; drum(t, 42, 1, .7); hiss(t, 'lowpass', 1600, 120, .5, .45); },
+  launch() { water('spray', .8, { rate: .85 }); },
+  land(p) { water('splash', .95, { rate: p ? .95 : .82 }); drum(ac.currentTime, 52, .6, .3); },
+  wipe() { water('splash', 1.1, { rate: .62 }); drum(ac.currentTime, 38, .9, .7); under(); },
+  gate(n) { pluck(ac.currentTime, note(8 + n), .26, .9); },
+  bank() { const t = ac.currentTime; [5, 10].forEach((n, i) => pluck(t + i * .11, note(n), .22, 1.1)); },
+  warn() { const t = ac.currentTime; drum(t, 90, .7, .2); drum(t + .22, 110, .7, .3); },
   screech() { const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(), F = ac.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(1500, t + .15); o.frequency.exponentialRampToValueAtTime(420, t + .9); F.type = 'bandpass'; F.frequency.value = 1700; F.Q.value = 1.5; env(g, t, .05, .4, .9); o.connect(F); F.connect(g); g.connect(out); o.start(t); o.stop(t + 1.1); },
   end() { const t = ac.currentTime;[0, 1, 2, 5, 7, 10].forEach((n, i) => pluck(t + i * .14, note(n), .26, 1.8)); drum(t + .9, 50, .9, 1); }
-}, { get: (o, k) => (...a) => {
-  if (!ac || ac.state !== 'running' && !offline) return; const t = ac.currentTime; if (!offline && t - (heard[k] ?? -9) < .05) return; heard[k] = t; // the same sound twice at once is only louder, never better
-  const g = ac.createGain(); g.gain.value = wet = TRIM[k] ?? 1; g.connect(sfxIn); out = g; try { o[k](...a); } catch { } finally { out = sfxIn; wet = 1; }
-} });
+}, { get: (o, k) => (...a) => { if (!ac || ac.state !== 'running' && !offline) return; if (offline) return sound(o, k, a); asked.push([o, k, a]); if (asked.length === 1) queueMicrotask(choose); } });
+// One moment, one sound. Of everything that happens in a frame only the most important is heard,
+// and for a short while after it anything less important keeps quiet.
+const RANK = { sheathe: 100, draw: 95, tako: 92, end: 90, hurt: 88, wipe: 87, breakPosture: 85, tell: 82, parry: 80, hit: 74, boom: 72, clang: 70, land: 68, wreck: 66, slam: 64, inkCut: 63, launch: 62, boon: 58, bank: 57, full: 56, gate: 54, warn: 53, wood: 50, screech: 46, roll: 40, dull: 36, lantern: 30, spray: 26, slash: 20, guard: 18, rip: 14, whale: 10, dive: 6, swoop: 5, tick: 4, perfect: 0 };
+const GAP = { lantern: .16, wood: .11, rip: .3, spray: .5, slash: .14, guard: .14, dive: 6, inkCut: .06 }; const OWN = new Set(['hit', 'parry', 'dull', 'hurt']); /* the answer to your own button is never muted by something earlier */ let asked = [], last = { r: 0, t: -9 };
+function choose() {
+  const l = asked, t = ac.currentTime; asked = []; l.sort((a, b) => (RANK[b[1]] ?? 30) - (RANK[a[1]] ?? 30)); const [o, k, a] = l[0], rank = RANK[k] ?? 30;
+  if (!rank || t - (heard[k] ?? -99) < (GAP[k] ?? .05) || !OWN.has(k) && rank < last.r && t - last.t < .24) return; heard[k] = t; last = { r: rank, t }; sound(o, k, a);
+}
+function sound(o, k, a) { const g = ac.createGain(); g.gain.value = wet = TRIM[k] ?? 1; g.connect(sfxIn); out = g; try { o[k](...a); } catch { } finally { out = sfxIn; wet = 1; } }
 
 // Sequencer: taiko plus sparse strings, denser as the run escalates.
 let next = 0, step = 0, pace = .144;

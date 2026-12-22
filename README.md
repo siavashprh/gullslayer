@@ -20,3 +20,5 @@ Run it: `npm start` (any static server pointed at `site` works too).
 
 Tests (Python, Playwright, `npm i` first) run with `npm test`. `tests/play.py` plays full runs as a masher and as a skilled player.
 The masher should drown and the skilled one should win.
+`tests/gates.py` measures how ridable the gate lines are at different reaction times, `tests/menu.py` walks every menu
+route, and `tests/sound.py` renders the sea offline and prints its levels.

@@ -269,7 +269,7 @@ export function makeSky() {
     void rolls(float az,float el,float a){for(int i=0;i<4;i++){float k=float(i);float n=3.2-k*.45;float x=az*n+k*.37+uT*(.02+.012*k);float cell=floor(x);float s=h21(vec2(cell,k+9.));float u=(fract(x)-.5)*2.;
       float base=.82-.155*k-.05*s+.03*sin(az*2.+k);float bulge=(.13+.05*s)*sqrt(max(0.,1.-u*u*.92));float d=base-bulge-el;d*=.55;
       vec3 c=mix(uCloud,uSkyTop,.75-.22*k);lay(-(-d)*1.,c,a);
-      vec2 q=vec2(u*.5,(el-(base-bulge*.25))*3.2);float r=length(q),an=atan(q.y,q.x);float sp=abs(fract(r*5.5-an/6.2832-uT*.05)-.5);if(d<-.004)col=mix(col,uInk,step(sp,.055)*step(r,.42)*a*.5);}}
+      vec2 q=vec2(u*.5,(el-(base-bulge*.25))*3.2);float r=length(q),an=atan(q.y,q.x);float sp=abs(fract(r*5.5-an/6.2832-uT*.05)-.5);if(d<-.004)col=mix(col,uInk,step(sp,.05)*step(r,.30)*a*.5);}}
     float ridge(float az,float k){return .5*vn(vec2(az*3.1+k*7.,k))+.3*vn(vec2(az*7.3,k+4.))+.2*vn(vec2(az*17.,k+8.));}
     void main(){
       vec3 d=normalize(vR);float az=atan(d.x,-d.z),el=asin(d.y);

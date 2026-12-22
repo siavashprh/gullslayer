@@ -98,7 +98,7 @@ export class Surfer {
     bg.computeVertexNormals(); const deck = new THREE.Mesh(bg, this.deck = deckMat()); s.add(deck);
     add(s, new THREE.BoxGeometry(.04, .3, .3), C.red, 0, -.14, 1.2);
     // body
-    this.torso = bone(s, .23, .27, C.indigo); this.skirt = bone(s, .36, .2, C.indigo); this.belt = bone(s, .25, .25, C.red);
+    this.torso = bone(s, .23, .27, C.indigo); this.skirt = bone(s, .36, .2, C.indigo); this.belt = bone(s, .25, .25, C.red); this.nape = bone(s, .1, .08, C.skin);
     this.head = new THREE.Group(); s.add(this.head);
     add(this.head, new THREE.SphereGeometry(.17, 12, 10), C.skin);
     const hair = add(this.head, new THREE.SphereGeometry(.18, 10, 6, 0, 6.3, 0, 1.4), C.dark, 0, .02, 0), H = this.hats = {}, hatG = k => { const q = H[k] = new THREE.Group(); this.head.add(q); return q; }; let q;
@@ -179,7 +179,7 @@ export class Surfer {
     // the swordless hand never reaches further than the arm
     setBone(this.torso, hip, chest); setBone(this.skirt, hip.clone().add(V(0, -.34, .04 + (st.mode === 'air' ? .1 : 0))), hip.clone().add(V(0, .12, 0)));
     setBone(this.belt, hip.clone().add(V(0, .06, 0)), hip.clone().add(V(0, .18, 0)));
-    this.head.position.copy(head); this.head.rotation.set(-.12 - kick * .4, -L * .5, L * .3);
+    setBone(this.nape, chest.clone().lerp(head, -.12), head); this.head.position.copy(head); this.head.rotation.set(-.12 - kick * .4, -L * .5, L * .3);
     const bend = V(.9, .3, -.2);
     ik(this.legF[0], this.legF[1], hip.clone().add(V(0, 0, -.13)), V(0, .2, -.55), .52, .55, bend);
     ik(this.legB[0], this.legB[1], hip.clone().add(V(0, 0, .13)), V(0, .2, .72), .52, .55, bend);
@@ -373,5 +373,5 @@ export function makeWhale() {
   const top = new THREE.BufferGeometry(); top.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); top.setIndex(I); top.computeVertexNormals(); add(g, top, C.dark, 0, 0, 0, THREE.DoubleSide);
   for (let i = -4; i <= 4; i++) { const b = add(g, new THREE.CapsuleGeometry(.42, 13 - Math.abs(i) * 1.1, 3, 6), C.cream, i * .95, -4.55 + Math.abs(i) ** 2 * .13, -7); b.rotation.x = Math.PI / 2; }
   for (const s of [-1, 1]) { const f = add(g, new THREE.ConeGeometry(1.5, 10, 4), C.dark, s * 7.5, -2, -4); f.scale.z = .22; f.rotation.set(.3, 0, -s * 2.1); add(g, new THREE.SphereGeometry(.35, 8, 6), C.cream, s * 4.7, -1.2, -11); }
-  const tail = new THREE.Group(); tail.position.z = 15; g.add(tail); for (const s of [-1, 1]) { const f = add(tail, new THREE.ConeGeometry(2.2, 8, 4), C.dark, s * 3.4, 0, 2.4); f.scale.z = .2; f.rotation.set(Math.PI / 2, 0, -s * 1.05, 'YXZ'); f.rotation.set(1.57, 0, -s * 1.15); } g.userData = { t: 9, z: 0, tail }; return g;
+  const tail = new THREE.Group(); tail.position.z = 15; g.add(tail); for (const s of [-1, 1]) { const f = add(tail, new THREE.ConeGeometry(2.2, 8, 4), C.dark, s * 3.4, 0, 2.4); f.scale.z = .2; f.rotation.set(Math.PI / 2, 0, -s * 1.05, 'YXZ'); f.rotation.set(1.57, 0, -s * 1.15); } g.userData = { t: 9, z: 0, tail }; g.scale.setScalar(1.6); return g;
 }

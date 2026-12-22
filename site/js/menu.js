@@ -46,7 +46,7 @@ queueMicrotask(sync); export { sync as syncSettings };
 
 // ---------- moving around without a mouse ----------
 const scope = () => !root.hidden ? root : !$('over').hidden ? $('over') : null;
-const items = () => [...(scope()?.querySelectorAll('button,input') || [])].filter(b => !b.disabled && b.offsetParent && !(b.type === 'radio' && !b.checked));
+const items = () => [...(scope()?.querySelectorAll('button,input') || [])].filter(b => !b.disabled && b.offsetParent && !b.closest('.mutes') && !(b.type === 'radio' && !b.checked));
 function move(d) { const l = items(), i = l.indexOf(document.activeElement); l[(i < 0 ? 0 : i + d + l.length) % l.length]?.focus(); }
 function nudge(d) { // left and right change a setting, or step along the sashes
   const el = document.activeElement; if (el?.classList.contains('step')) return stepLook(el.dataset.k, d); if (!el?.dataset?.opt) return move(d);

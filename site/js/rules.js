@@ -124,8 +124,8 @@ export function moveProps(dt) {
   }
   // fish leap off the face ahead; now and then something much larger does
   if ((S.fishT -= dt) < 0) { S.fishT = rnd(5, 10); fish.leap(S.z - rnd(55, 90), rnd(.35, .8), S.fz); fx.dive(); } fish.update(dt, (p) => { parts.burst(p, 5, 8, .8, .5, 0, V(0, 6, -20)); });
-  if ((S.whaleT -= dt) < 0 && !S.final && !S.B) { S.whaleT = rnd(26, 40); whale.userData.t = 0; whale.userData.z = S.z - 230; whale.visible = true; }
-  if (whale.visible) { const u = whale.userData, was = u.t; u.t += dt; const T0 = 4.6, q = u.t / T0; u.z -= S.fz * .8 * dt; whale.position.set(W.cur.ox + W.cur.a * 2.5 + q * 14, -24 + 62 * Math.sin(Math.min(1, q) * Math.PI), u.z); whale.rotation.set(.95 - q * 2.1, .5, q * 1.1); u.tail.rotation.x = Math.sin(u.t * 3) * .35;
+  if ((S.whaleT -= dt) < 0 && !S.final && !S.B) { S.whaleT = rnd(26, 40); whale.userData.t = 0; whale.userData.z = S.z - 165; whale.visible = true; }
+  if (whale.visible) { const u = whale.userData, was = u.t; u.t += dt; const T0 = 4.6, q = u.t / T0; u.z -= S.fz * .8 * dt; whale.position.set(W.cur.ox + W.cur.a * 2.1 + q * 14, -38 + 84 * Math.sin(Math.min(1, q) * Math.PI), u.z); whale.rotation.set(.95 - q * 2.1, .5, q * 1.1); u.tail.rotation.x = Math.sin(u.t * 3) * .35;
     if (was < .75 && u.t >= .75 || was < 3.7 && u.t >= 3.7) { fx.whale(); const p = whale.position.clone(); p.y = 1; parts.burst(p, 70, 30, 6, 1.7, 0, V(0, 24, -S.fz * .8)); } if (q > 1) whale.visible = false; }
   // the lip sheds water all the time
   if ((S.lipSpray -= dt) < 0) { S.lipSpray = .035; const z = S.z - rnd(14, 190), p = lipPhi(z), w = W.cur, b = heightAt(z); _t.set(w.ox - w.a * Math.sin(p), b * (1 - Math.cos(p)), z); parts.add(_t, V(rnd(2, 11), rnd(-2, 7), -S.fz * .15), rnd(.4, 1.7), rnd(.9, 1.7), 0, 22); }

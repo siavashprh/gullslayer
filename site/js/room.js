@@ -52,8 +52,8 @@ const pad = (x, z, r) => { const m = box(2.3, .3, 2.3, INDIGO, x, .15, z); m.rot
 
 // ---------- the surfer, off duty ----------
 const me = new Surfer(), s = me.s, home = V(0, .1, -2.72); me.g.position.copy(home); me.g.scale.setScalar(1.22); me.g.rotation.y = -Math.PI / 2; roomScene.add(me.g);
-for (const m of [...me.legF, ...me.legB, ...me.feet]) m.visible = false; s.children.find(m => m.geometry?.type === 'BoxGeometry' && Math.abs(m.position.z - 1.2) < .01).visible = false;
-const board = new THREE.Group(); board.position.set(8.1, 3.85, -5.5); board.rotation.set(Math.PI / 2 - .1, 0, -.1, 'ZXY'); board.scale.setScalar(1.85); roomScene.add(board); board.add(me.deck && s.children.find(m => m.material === me.deck));
+for (const m of [...me.legF, ...me.legB, ...me.feet]) m.visible = false; me.bd.children[1].visible = false;
+const board = new THREE.Group(); board.position.set(8.1, 3.85, -5.5); board.rotation.set(Math.PI / 2 - .1, 0, -.1, 'ZXY'); board.scale.setScalar(1.85); roomScene.add(board); board.add(me.deck && me.bd.children[0]);
 const blade = new THREE.Group(); blade.position.set(-1.7, 1.98, .16); blade.rotation.z = -Math.PI / 2; blade.scale.setScalar(1.5); rack.add(blade); blade.add(me.sword); me.sword.position.set(0, 0, 0); me.sword.quaternion.identity();
 // a face, since for once we see it: eyes shut, perfectly content
 const face = new THREE.Group(); me.head.add(face); for (const x of [-.066, .066]) { const e = put(new THREE.TorusGeometry(.032, .008, 5, 10, Math.PI), '#18243c', x, .005, -.166, face); e.rotation.set(0, x * 2.4, Math.PI); const b = box(.06, .012, .01, '#18243c', x, .07, -.163, face); b.rotation.z = -x * 2.2; } const mouth = put(new THREE.TorusGeometry(.022, .007, 5, 8, Math.PI), '#8f4634', 0, -.075, -.158, face); mouth.rotation.z = Math.PI; for (const x of [-.105, .105]) { const c = put(new THREE.SphereGeometry(.026, 8, 6), '#e08f73', x, -.035, -.137, face); c.scale.z = .3; }

@@ -6,6 +6,7 @@ import { G, V, clamp, damp, rnd, turnGap, TAU, grit } from './state.js';
 import { W, surf, arcLen, frame, phiOfX, heightAt, curlAt } from './wave.js';
 import { hero, parts, contact } from './world.js';
 import { points, bank, pop, wipe, heal, nextStage, canTransfer, landOn } from './rules.js';
+import { GRABS } from './actors.js';
 import { opt } from './settings.js';
 import { fx } from './audio.js';
 import { snap } from './album.js';
@@ -99,12 +100,12 @@ function toAir(vx, vy) {
   const S = G.S; S.mode = 'air'; S.x = S.pos.x + S.normal.x * .4; S.y = S.pos.y + S.normal.y * .4; S.vx = vx; S.vy = vy; S.fz = Math.max(30, S.fz);
   S.airT = S.airTop = S.spin = S.flip = S.spinV = S.flipV = S.spinN = S.flipN = 0; S.chain = 0; S.arm = S.armMax = T.arm + S.perk.arm + Math.floor(S.grit + .001) + (S.B ? 1 : 0); S.charge = 0; S.prime = 0; S.held = false; S.small = false; S.transfer = false; S.compV += 5;
 }
-function hop() { const S = G.S, c = S.charge; toAir(S.tan.x * S.vs + S.normal.x * 9, S.tan.y * S.vs + S.normal.y * (13 + 13 * c)); S.small = true; hero.play('launch'); fx.spray(); }
+function hop() { const S = G.S, c = S.charge; toAir(S.tan.x * S.vs + S.normal.x * 9, S.tan.y * S.vs + S.normal.y * (13 + 13 * c)); S.small = true; hero.move(c > .5 ? 'shove' : 'kickflip', S.steer < 0 ? -1 : 1, .5); fx.spray(); }
 function launch() {
   const { S, I } = G, c = S.prime || S.charge * .55; let vy = (S.vs * .96 * S.tan.y + T.kick + T.pop * c) * S.perk.launch + (S.shrineAir || 0); S.shrineAir = 0;
   const over = I.y > 0 && canTransfer() && !S.final; toAir(5, vy);
   if (S.final === 'ready') { S.final = 'up'; S.vy = 125; S.fz = 60; snap('stars', 1, 4.2); pop('Goodbye, water', 1); }
-  if (over) { S.transfer = true; S.vy = Math.max(S.vy, 52); S.seen.transfer = 1; }
+  if (over) { S.transfer = true; hero.move('swan', 1, 1.5); S.vy = Math.max(S.vy, 52); S.seen.transfer = 1; }
   S.grit = 0; S.seen.launch = 1; S.shake = .5; hero.play('launch'); fx.launch(vy / 90); if (!S.final) startPhrase();
   parts.burst(S.pos, 60, 22, 1.5, 1, 0, V(5, 18, -S.fz * .75));
 }
@@ -123,7 +124,7 @@ export function fly(dt) {
     // rotation has inertia; tucking spins faster, like pulling the arms in
     const rate = 1 + .55 * S.tuck; turn('spin', -I.x * T.spin * rate, Math.abs(I.x) > .3, dt); turn('flip', -I.y * (opt.invert ? -1 : 1) * T.flip * rate, Math.abs(I.y) > .3 && !(S.transfer && S.airT < .5), dt);
     countTricks();
-    if (S.tuck > .8 && (S.grabT = (S.grabT || 0) + dt) > .5) { S.grabT = -9; points(140, 'Grab', 'grab'); } if (!tuck) S.grabT = 0;
+    if (S.tuck > .8 && (S.grabT = (S.grabT || 0) + dt) > .5) { S.grabT = -9; points(140, GRABS[hero.gi].name, 'grab'); } if (!tuck) S.grabT = 0;
   }
   if (S.mode !== 'air') return;
   S.pos.set(S.x, S.y, S.z); S.airTop = Math.max(S.airTop, S.y - heightAt(S.z)); if (S.airTop > 60 && S.vy < 0 && !S.final) snap('high', Math.round(S.airTop / 8), .05); if (!S.final) S.stats.air = Math.max(S.stats.air, S.airTop);

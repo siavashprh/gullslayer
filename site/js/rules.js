@@ -176,5 +176,5 @@ export function moveProps(dt) {
   if (S.mode === 'wave' && S.stum <= 0) contact.put(S.phi, S.z, W.cur, 4.8, 1.9, 3, -1, S.th); if (S.K && !S.K.dead) contact.put(-(S.K.x + Math.sin(S.K.t * .7) * 6) / W.cur.a, S.z - 96, W.cur, 25, 25, 5);
   contact.end(dt);
   // the lip sheds water all the time
-  if ((S.lipSpray -= dt) < 0) { S.lipSpray = .035; const z = S.z - rnd(14, 190), p = lipPhi(z), w = W.cur, b = heightAt(z); _t.set(w.ox - w.a * Math.sin(p), b * (1 - Math.cos(p)), z); parts.add(_t, V(rnd(2, 11), rnd(-2, 7), -S.fz * .15), rnd(.4, 1.7), rnd(.9, 1.7), 0, 22); }
+  if ((S.lipSpray -= dt) < 0) { S.lipSpray = .035; const z = S.z - rnd(14, 190), p = lipPhi(z), w = W.cur; surf(p, z, _t, w); parts.add(_t, V(rnd(2, 11), rnd(-2, 7), -S.fz * .15), rnd(.4, 1.7), rnd(.9, 1.7), 0, 22); }
 }

@@ -34,6 +34,7 @@ const MAX = 64; let scene, live = [];
 export const attach = s => { scene = s; };
 function drop(d) { scene.remove(d.m); d.m.material.dispose(); if (--d.g.users === 0) d.g.geo.dispose(); }
 export function clearDebris() { for (const d of live) drop(d); live = []; }
+export const clearLensDebris = c => { for (const d of live) d.m.visible = d.m.position.distanceTo(c) > 9; };
 export const shiftDebris = dx => { for (const d of live) d.m.position.x += dx; };
 
 // planes: list of [normal, offset]. push: how hard pieces fly apart along them.

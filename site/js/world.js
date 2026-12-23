@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { STAGES, SPACE, KINDS } from './config.js';
 import { pick } from './state.js';
-import { W, U, makeWaveData, slotUniforms, makeWave, makeClaws, makeSea, makeSky, makePost, makeSmooth } from './wave.js';
+import { W, U, makeWaveData, slotUniforms, makeWave, makeClaws, makeMist, makeSea, makeSky, makePost, makeSmooth } from './wave.js';
 import { opt } from './settings.js';
 import { paintFuji } from './fuji.js';
 import { Surfer, Bird, Strokes, Particles, Wake, makeTorii, makeBoat, Lanterns, Fish, makeWhale, makeFlotsam, Koi, Contact } from './actors.js';
@@ -23,8 +23,8 @@ export const setDetail = () => { view.dpr = detail(); resize(); };
 // slide the picture out from under the menu strip
 export function frameFor(menu, room) { const s = menu && view.w > (room ? 640 : 800) ? Math.min(200, view.w * .24) : 0, y = room && view.w <= 640 ? Math.round(view.h * .24) : 0; if (s + y * 1e4 === view.shift) return; view.shift = s + y * 1e4; if (s || y) cam.setViewOffset(view.w, view.h, -s, y, view.w, view.h); else cam.clearViewOffset(); }
 scene.add(makeSky(), makeSea());
-const slots = {};
-for (const [k, rows, order] of [['cur', 300, 1], ['left', 150, 2], ['right', 150, 2], ['l2', 90, 3], ['r2', 90, 3], ['l3', 80, 4]]) { const u = slotUniforms(); u.uOcean.value = k === 'cur' ? 7 : k === 'r2' ? 4 : 2.1; const m = makeWave(u, rows), c = makeClaws(u); m.renderOrder = c.renderOrder = order; /* near water first, so far water costs little */ scene.add(m, c); slots[k] = { u, m, c }; }
+const slots = {}, mists = {};
+for (const [k, rows, order] of [['cur', 300, 1], ['left', 150, 2], ['right', 150, 2], ['l2', 90, 3], ['r2', 90, 3], ['l3', 80, 4]]) { const u = slotUniforms(); u.uOcean.value = k === 'cur' ? 7 : k === 'r2' ? 4 : 2.1; const m = makeWave(u, rows), c = makeClaws(u); if (k === 'cur' || k === 'left') scene.add(mists[k] = makeMist(u, k === 'cur' ? 120 : 75)); m.renderOrder = c.renderOrder = order; /* near water first, so far water costs little */ scene.add(m, c); slots[k] = { u, m, c }; }
 export const curUniforms = slots.cur.u;
 
 export const hero = new Surfer(); scene.add(hero.g, hero.sash, hero.trail);
@@ -38,7 +38,8 @@ for (const o of [...gates, ...boats]) { o.g.visible = false; scene.add(o.g); }
 export const flotsam = Array.from({ length: 30 }, (_, i) => ({ kind: ['barrel', 'crate', 'melon'][i % 3], g: makeFlotsam(['barrel', 'crate', 'melon'][i % 3]), on: false })); for (const o of flotsam) { o.g.visible = false; scene.add(o.g); }
 whale.visible = false; scene.add(whale);
 
-export function palette(p, k) { for (const u in PAL) U[u].value.lerp(p[PAL[u]], k); for (let i = 0; i < 4; i++) { const k4 = 'xyzw'[i]; U.uMood.value[k4] += ((p.mood === i ? 1 : 0) - U.uMood.value[k4]) * k; } U.uSunP.value.x += (p.sunAt[0] - U.uSunP.value.x) * k; U.uSunP.value.y += (p.sunAt[1] - U.uSunP.value.y) * k; post.uniforms.uRain.value += (p.rain - post.uniforms.uRain.value) * k; }
+const JADE = new THREE.Color('#7fd6b8'), _g = new THREE.Color();
+export function palette(p, k) { _g.set(p.mid).lerp(JADE, .58).multiplyScalar(.62 + .42 * new THREE.Color(p.haze).getHSL({}).l); U.uGlow.value.lerp(_g, k); for (const u in PAL) U[u].value.lerp(p[PAL[u]], k); for (let i = 0; i < 4; i++) { const k4 = 'xyzw'[i]; U.uMood.value[k4] += ((p.mood === i ? 1 : 0) - U.uMood.value[k4]) * k; } U.uSunP.value.x += (p.sunAt[0] - U.uSunP.value.x) * k; U.uSunP.value.y += (p.sunAt[1] - U.uSunP.value.y) * k; post.uniforms.uRain.value += (p.rain - post.uniforms.uRain.value) * k; }
 
 // ---------- the three waves ----------
 let seed = 0; const cfg = i => STAGES[Math.min(i, STAGES.length - 1)];
@@ -65,7 +66,7 @@ export function crossOver(stage, owned) {
 }
 const _c = new THREE.Color();
 export function syncWaves() {
-  for (const k in slots) { const w = W[k], s = slots[k]; s.m.visible = s.c.visible = !!w && !(view.small && (k === 'l3' || k === 'r2')); if (!w) continue; if (k === 'l2' || k === 'l3') w.rise = Math.min(.8, w.rise + .0006); const u = s.u; u.uA.value = w.a; u.uB.value = w.b * w.rise; u.uCurl.value = w.curl * w.rise; u.uOpen.value = w.open; u.uOx.value = w.ox; u.uSd.value = w.seed; const c = w.kind?.col; w.tint += ((c ? k === 'left' ? .75 : k === 'cur' ? .22 : 0 : 0) - w.tint) * .03; if (c) { _c.set(c); u.uTint.value.set(_c.r, _c.g, _c.b, w.tint); } else u.uTint.value.w = 0; }
+  for (const k in slots) { const w = W[k], s = slots[k]; s.m.visible = s.c.visible = !!w && !(view.small && (k === 'l3' || k === 'r2')); if (mists[k]) mists[k].visible = !!w; if (!w) continue; if (k === 'l2' || k === 'l3') w.rise = Math.min(.8, w.rise + .0006); const u = s.u; u.uA.value = w.a; u.uB.value = w.b * w.rise; u.uCurl.value = w.curl * w.rise; u.uOpen.value = w.open; u.uRoof.value = w.roof ?? 9; u.uOx.value = w.ox; u.uSd.value = w.seed; const c = w.kind?.col; w.tint += ((c ? k === 'left' ? .75 : k === 'cur' ? .22 : 0 : 0) - w.tint) * .03; if (c) { _c.set(c); u.uTint.value.set(_c.r, _c.g, _c.b, w.tint); } else u.uTint.value.w = 0; }
 }
 
 // ---------- drawing ----------

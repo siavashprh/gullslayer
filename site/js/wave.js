@@ -17,8 +17,11 @@ export function curlAt(z, w = W.cur) {
   const n = Math.sin(z * 0.011 + 1 + W.t * 0.22) + Math.sin(z * 0.0173 + 2.3) * 0.8 + Math.sin(z * 0.0047) * 0.7;
   return sst(0.1, 1.6, n) * w.curl;
 }
+// Past THROW the water has left the face: it carries its speed forward and falls, landing at the foot of the wave.
+export const THROW = 1.72, FLOW = 15, FALL = 1.25, CAST = .4;
 export function surf(phi, z, out, w = W.cur) {
   const b = heightAt(z, w);
+  if (phi > THROW) { const s = phi - THROW; return out.set(w.ox + w.a * (-Math.sin(THROW) - Math.cos(THROW) * s + CAST * s * s), b * (1 - Math.cos(THROW) + Math.sin(THROW) * s - FALL * s * s), z); }
   if (phi >= 0) return out.set(w.ox - w.a * Math.sin(phi), b * (1 - Math.cos(phi)), z);
   const k = Math.max(0, -phi - 0.6);
   return out.set(w.ox - w.a * phi, b * 0.1 * k * k / (1 + 0.25 * k * k), z);
@@ -30,6 +33,11 @@ export function skin(phi, z, out, w = W.cur) {
   const L = lipPhi(z, w) + .06 * Math.sin(z * .21 - t * 1.4) + .05 * Math.sin(z * .47 + t * 2.3); let r = .5 + .5 * Math.sin(phi * 8.5 - t * 3.1 + z * .13 + Math.sin(z * .05) * 2); r *= .5 + .5 * Math.sin(phi * 3 - t * 1.3 - z * .06);
   const off = w.b * w.rise * .03 * r * sst(0, .3, phi) * (1 - sst(L - .35, L, phi)); out.x -= off * Math.sin(phi); out.y -= off * Math.cos(phi); return out;
 }
+// Seen from the wave, the sea streams toward it, climbs the face slowing as it rises, and goes over the lip.
+// drift() is how far along that path a point is, in metres; every mark on the water moves FLOW metres a second along it.
+export const drift = (phi, w = W.cur) => phi <= 0 ? w.a * phi : w.a * phi + w.b * w.rise * .3 * phi ** 3;
+export function undrift(m, w = W.cur) { if (m <= 0) return m / w.a; const k = w.b * w.rise * .3; let p = Math.min(1.8, m / w.a); for (let i = 0; i < 4; i++) p -= (w.a * p + k * p ** 3 - m) / (w.a + 3 * k * p * p); return p; }
+export const carried = (phi, t, w = W.cur) => undrift(drift(phi, w) + FLOW * t, w);
 // keeps a flying thing on the air side of the wall of water
 export function keepDry(p, m, k = 1, w = W.cur) {
   const b = heightAt(p.z, w), dx = p.x - w.ox; if (dx >= 0) { const y = surf(-dx / w.a, p.z, _sk, w).y + m; if (p.y < y) p.y += (y - p.y) * k; return; }
@@ -46,7 +54,7 @@ export function frame(phi, z, tan, nor, w = W.cur) {
 }
 
 export const waveGLSL = /* glsl */`
-uniform float uA,uB,uCurl,uOpen,uPz,uT,uOx,uSd,uOcean;
+uniform float uA,uB,uCurl,uOpen,uPz,uT,uOx,uSd,uOcean,uRoof;
 float hz(float z){z+=uSd;return uB*(1.+.1*sin(z*.013)+.06*sin(z*.031+1.)+.035*sin(z*.045-uT*1.1)+.02*sin(z*.09+uT*1.7));}
 float curlz(float z){
   float y=z+uSd;float n=sin(y*.011+1.+uT*.22)+sin(y*.0173+2.3)*.8+sin(y*.0047)*.7;
@@ -54,11 +62,17 @@ float curlz(float z){
   float far=smoothstep(170.,420.,uPz-z);
   c=max(c,far*(.62+.3*sin(z*.02+uT*.35)));
   float d=(z-uPz+35.)/95.;
+  c=min(c,uRoof+smoothstep(15.,95.,abs(z-uPz+8.))*2.); // low on the wave, the lip lands beyond him and never on the lens
   return c*(1.-uOpen*exp(-d*d));
 }
 float lipz(float z){return 1.72+curlz(z)*1.2+.06*sin(z*.21-uT*1.4)+.05*sin(z*.47+uT*2.3);}
 vec3 ring(float p,float z,float off){float b=hz(z);
-  return vec3(uOx-(uA+off)*sin(p),b-(b+off)*cos(p),z);}
+  if(p<=1.72)return vec3(uOx-(uA+off)*sin(p),b-(b+off)*cos(p),z);
+  // thrown water: straight on, and down
+  float s=p-1.72,sn=sin(1.72),cs=cos(1.72);vec2 q=vec2(uA*(-sn-cs*s+.4*s*s),b*(1.-cs+sn*s-1.25*s*s)),t=normalize(vec2(uA*(-cs+.8*s),b*(sn-2.5*s)));
+  q+=vec2(-t.y,t.x)*off;return vec3(uOx+q.x,q.y,z);}
+vec2 lipT(float p,float z){float b=hz(z),s=max(0.,p-1.72),q=min(p,1.72);return normalize(vec2(uA*(-cos(q)+.8*s),b*(sin(q)-2.5*s)));}
+float driftM(float p){return p<=0.?uA*p:uA*p+uB*.3*p*p*p;}
 vec3 waveP(float u,float z){
   float b=hz(z);
   if(u<1.){float k=1.-u;float p=-uOcean*pow(k,1.6);float q=max(0.,-p-.6);
@@ -85,13 +99,13 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 export const U = {
   uShift: { value: 0 }, uStars: { value: 0 }, tFuji: { value: null }, tLand: { value: null }, uSunP: { value: new THREE.Vector2(.6, .3) }, uMood: { value: new THREE.Vector4(1, 0, 0, 0) }, uPz: { value: 0 }, uT: { value: 0 },
   uDeep: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uPale: { value: new THREE.Color() },
-  uFast: { value: 0 }, uFoam: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() }, uSkyTop: { value: new THREE.Color() },
+  uGlow: { value: new THREE.Color() }, uFast: { value: 0 }, uFoam: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() }, uSkyTop: { value: new THREE.Color() },
   uCloud: { value: new THREE.Color() }, uFuji: { value: new THREE.Color() }, uSun: { value: new THREE.Color() },
   uInk: { value: new THREE.Color('#14213a') }, uBolt: { value: 0 }, uSeed: { value: 0 }
 };
 
 // Uniforms that belong to one wave; the rest are shared.
-export const slotUniforms = () => ({ ...U, uA: { value: 26 }, uB: { value: 24 }, uCurl: { value: .8 }, uOpen: { value: 0 }, uOx: { value: 0 }, uSd: { value: 0 }, uTint: { value: new THREE.Vector4(0, 0, 0, 0) }, uOcean: { value: 7 }, uBand: { value: new THREE.Vector3(0, .28, 0) } });
+export const slotUniforms = () => ({ ...U, uA: { value: 26 }, uB: { value: 24 }, uCurl: { value: .8 }, uOpen: { value: 0 }, uRoof: { value: 9 }, uOx: { value: 0 }, uSd: { value: 0 }, uTint: { value: new THREE.Vector4(0, 0, 0, 0) }, uOcean: { value: 7 }, uBand: { value: new THREE.Vector3(0, .28, 0) } });
 
 export function makeWave(uniforms, rows = 300) {
   const cols = [];
@@ -121,35 +135,45 @@ export function makeWave(uniforms, rows = 300) {
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
     }`,
     fragmentShader: noiseGLSL + /* glsl */`
-    uniform vec3 uDeep,uMid,uPale,uFoam,uHaze,uInk,uBand;uniform float uA,uT,uStars,uFast;uniform vec4 uTint;
+    uniform vec3 uDeep,uMid,uPale,uFoam,uHaze,uInk,uBand,uGlow;uniform float uA,uB,uT,uStars,uFast;float driftM(float p){return p<=0.?uA*p:uA*p+uB*.3*p*p*p;}uniform vec4 uTint;
     varying vec3 vP;varying float vU,vPhi,vLip,vD,vC;
     float band(float q,float w){float f=max(fwidth(q),.0001);float d=abs(fract(q)-.5);
       return mix(1.-smoothstep(w-f,w+f,d),w*2.,smoothstep(.35,.9,f));}
+    float line(float n,float w){float f=max(fwidth(n),.0001);return (1.-smoothstep(w,w+f*1.3,abs(n-.5)))*(1.-smoothstep(.10,.30,f));} // a drawn line that thins out instead of shimmering
     void main(){
       float z=vP.z;vec3 col;
-      // face: long tapering stripes that climb from trough to lip
-      float ph=max(vPhi,0.);
-      float q=z*.075+ph*ph*.55+sin(ph*2.6+z*.03)*.3+vn(vec2(z*.05,ph*2.-uT*.55))*.9;
-      float tw=.5+.5*sin(q*1.7+ph*2.2);
-      col=uDeep;
-      float a=band(q,.10+.19*tw);
-      col=mix(col,uMid,a);
-      col=mix(col,uPale,band(q+.03,(.10+.19*tw)*.42));
-      col=mix(col,uPale,band(q*3.+.4,.045)*.75*(1.-a)*(1.-uFast*.9));
-      col=mix(col,uDeep*.82,(1.-smoothstep(.0,.5,ph))*.35);
-      // threads of water being pulled up the face
-      float th=vn(vec2(z*.55+ph*1.5,ph*5.-uT*2.6)),tf=fwidth(th);col=mix(col,uPale,smoothstep(.74-tf,.74+tf,th)*smoothstep(.1,.5,ph)*(1.-smoothstep(120.,260.,vD))*smoothstep(26.,70.,vD)*(1.-uFast)); // kept off the water near the camera, where it smears
-      col=mix(col,uTint.rgb,uTint.a*(.55*a+.2));
-      // open sea: contour lines like combed water
+      // Everything drawn on the water is carried by it: m is metres along the flow, so all marks travel together.
+      float ph=max(vPhi,0.),m=driftM(vPhi)-15.*uT,near=1.-smoothstep(150.,420.,vD);
+      // the body of the wave: one hand-wiped gradation, dark at the foot
+      col=mix(uDeep*.80,mix(uDeep,uMid,.42),smoothstep(.0,1.45,ph));
+      // stripes are paths of rising water. They start as nothing and gather toward the crest.
+      float up=smoothstep(.42,1.30,ph),q=z*.062+ph*ph*.42+(vn(vec2(z*.021,m*.022))-.5)*1.5,tw=vn(vec2(floor(q+.5)*3.7,2.));
+      float w1=(.05+.15*tw)*up;
+      float a=band(q,w1);col=mix(col,uMid,a*.9);
+      col=mix(col,uPale,band(q+.05,w1*.30)*step(.35,tw)*smoothstep(.75,1.25,ph));
+      col=mix(col,uMid,band(q*3.+.4,.05*up)*.55*(1.-a)*(1.-uFast*.9));
+      // light through the thin top of the wave, in flat steps with a wandering edge
+      float lip=vLip-vPhi,edge=(vn(vec2(z*.05,m*.030))-.5)*.34+(vn(vec2(z*.45,m*.05))-.5)*.14*(1.-uFast);
+      float thin=smoothstep(.55,.95,ph)*(.45+.55*smoothstep(.1,.8,vC)),g=1.05-lip*.92+edge,gf=max(fwidth(g),.004);
+      col=mix(col,uGlow,smoothstep(.02-gf,.02+gf,g)*thin*.70);
+      col=mix(col,mix(uGlow,uFoam,.38),smoothstep(.42-gf,.42+gf,g)*thin*.85);
+      // the hollow under a thrown lip stands in its own shadow
+      col=mix(col,uDeep*.50,smoothstep(.30,.95,vC)*smoothstep(-.42,.10,vPhi)*(1.-smoothstep(.45,1.0,vPhi))*.72);
+      col=mix(col,uTint.rgb,uTint.a*(.30*a+.10+.18*up));
+      // foam lace, stretched as it is drawn up the face
+      float lw=vn(vec2(z*.17,m*.075))*.66+vn(vec2(z*.42+7.,m*.17))*.34,pt=vn(vec2(z*.020+3.,m*.013));
+      float lace=line(lw,.020+.030*smoothstep(.55,.8,pt))*smoothstep(.50,.62,pt)*near;
+      col=mix(col,mix(uPale,uFoam,.6),lace*(1.-.6*uFast)*smoothstep(26.,60.,vD)*.9);
+      // the open sea: flat colour, a few long contours, and foam all sliding toward the wave
       if(vPhi<.35){
-        float r=vP.x*.085+sin(z*.03+vP.x*.02)*1.1+vn(vec2(vP.x*.05,z*.035))*2.4;
-        vec3 s=uDeep;float k=.5+.5*sin(z*.05+vP.x*.07);
-        s=mix(s,uMid,band(r,.12+.2*k));s=mix(s,uPale,band(r+.02,.03+.07*k));
-        float fl=vn(vec2(vP.x*.22,z*.12));float ff=fwidth(fl);
-        s=mix(s,uFoam,smoothstep(.8-ff,.8+ff,fl)*(1.-.75*uFast));
-        // white water boiling where the lip comes down
-        float wf=vn(vec2(z*.21+vPhi*2.,vPhi*7.+uT*2.2))*.7+vn(vec2(z*.6,vPhi*16.-uT*3.))*.3,ww=fwidth(wf),wk=smoothstep(.35,.95,vC)*(1.-smoothstep(.0,.55,abs(vPhi+.2)));
-        s=mix(s,uFoam,smoothstep(1.02-.75*wk-ww,1.02-.75*wk+ww,wf));
+        float r=m*.030+(vn(vec2(z*.016,m*.012))-.5)*3.2,k=vn(vec2(z*.011+5.,m*.02));
+        vec3 s=mix(uDeep,uMid,.10);
+        s=mix(s,uMid,band(r,.015+.10*k)*.75*smoothstep(.30,.55,k));s=mix(s,uPale,band(r+.02,.035*smoothstep(.55,.8,k))*.8);
+        float sl=vn(vec2(z*.13,m*.16))*.62+vn(vec2(z*.33,m*.36))*.38,sp=vn(vec2(z*.017+9.,m*.021));
+        s=mix(s,mix(uPale,uFoam,.6),line(sl,.030)*smoothstep(.60,.72,sp)*near*(1.-.7*uFast));
+        // white water boiling where the lip comes down, dragged back up into the wave
+        float wf=vn(vec2(z*.16,m*.20))*.65+vn(vec2(z*.45,m*.55))*.35,ww=fwidth(wf),wk=smoothstep(.62,1.1,vC)*(1.-smoothstep(.05,.62,abs(vPhi+.12)));
+        s=mix(s,uPale,smoothstep(.93-.80*wk-ww,.93-.80*wk+ww,wf)*step(.01,wk));s=mix(s,uFoam,smoothstep(1.02-.80*wk-ww,1.02-.80*wk+ww,wf)*step(.01,wk));
         col=mix(s,col,smoothstep(-.05,.32,vPhi));
       }
       // foam that drips down from the lip in pointed fingers
@@ -164,11 +188,11 @@ export function makeWave(uniforms, rows = 300) {
         float rim=1.-smoothstep(d+.75-w,d+.75+w,e);
         col=mix(col,uInk,rim*.85);
         vec3 fc=uFoam;
-        float curls=vn(vec2(z*.55+uT*.3,vPhi*uA*.5+uT*1.6));
+        float curls=vn(vec2(z*.55,m*.22));
         fc=mix(fc,uPale,smoothstep(.60,.66,curls)*.75*(1.-uFast*.7));
         fc=mix(fc,uMid,(1.-smoothstep(.0,.06,abs(curls-.44)))*.28);
         if(vU>2.5){float bq=z*.045+vU*3.+vn(vec2(z*.03,vU*9.))*1.6;
-          col=mix(uDeep,uMid,band(bq,.2));col=mix(col,uPale,band(bq+.03,.06));}
+          col=mix(uDeep,uMid,.12);col=mix(col,uMid,band(bq,.07)*.8);col=mix(col,uPale,band(bq+.03,.015));}
         col=mix(col,fc,foam);
       }
       // warning band painted on the face by the boss
@@ -193,10 +217,10 @@ export function makeSea() {
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: U, side: THREE.DoubleSide,
     vertexShader: `uniform float uPz,uShift;varying vec3 vP;varying float vD;void main(){vec3 p=vec3(position.x*5600.,-3.6,uPz+position.z*5600.);vP=p;vP.x+=uShift;vec4 q=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*q;}`,
-    fragmentShader: noiseGLSL + `uniform vec3 uDeep,uMid,uPale,uFoam,uHaze;uniform float uPz,uShift,uStars;varying vec3 vP;
+    fragmentShader: noiseGLSL + `uniform vec3 uDeep,uMid,uPale,uFoam,uHaze;uniform float uPz,uShift,uStars,uT;varying vec3 vP;
     float band(float q,float w){float f=max(fwidth(q),.0001);float d=abs(fract(q)-.5);return mix(1.-smoothstep(w-f,w+f,d),w*2.,smoothstep(.35,.9,f));}
-    void main(){float z=vP.z;float r=vP.x*.06+sin(z*.02+vP.x*.012)*1.1+vn(vec2(vP.x*.03,z*.022))*2.4;float k=.5+.5*sin(z*.03+vP.x*.04);
-      vec3 c=mix(uDeep,uMid,band(r,.12+.2*k));c=mix(c,uPale,band(r+.02,.03+.07*k));
+    void main(){float z=vP.z,m=-vP.x-15.*uT;float r=m*.030+(vn(vec2(z*.016,m*.012))-.5)*3.2,k=vn(vec2(z*.011+5.,m*.02));
+      vec3 c=mix(uDeep,uMid,.10);c=mix(c,uMid,band(r,.015+.10*k)*.75*smoothstep(.30,.55,k));c=mix(c,uPale,band(r+.02,.035*smoothstep(.55,.8,k))*.8);
       float d=length(vec2(vP.x-uShift,z-uPz));vec3 far=mix(uHaze,mix(uMid,uPale,.55),.72*(1.-uStars));gl_FragColor=vec4(mix(c,far,smoothstep(380.+uStars*900.,1300.+uStars*1500.,d)),1.);}`
   }));
   m.frustumCulled = false; return m;
@@ -243,7 +267,7 @@ export function makeClaws(uniforms) {
       float r=fract(sin(key*12.9898)*43758.5453),r2=fract(r*57.31);
       float z=zi+(r-.5)*2.;float L=lipz(z);
       float sc=uA*(.10+.13*r*r+.07*curlz(z));
-      vec2 t=vec2(-cos(L),sin(L)),n=vec2(sin(L),cos(L));
+      vec2 t=lipT(L,z),n=vec2(t.y,-t.x);
       float gr=sin(uT*1.5+key*1.7);float ro=(r2-.5)*.7+gr*.16;sc*=1.+.13*sin(uT*1.1+key*2.3);
       sc*=smoothstep(9.,30.,distance(ring(L,z,0.),cameraPosition)); // foam never fills the lens
       float bn=gr*.22*max(0.,position.x);vec2 pq=vec2(position.x,position.y-bn*position.x);
@@ -261,6 +285,19 @@ export function makeClaws(uniforms) {
   }));
   m.frustumCulled = false;
   return m;
+}
+
+// Spray torn off the lip by the wind, and the cloud thrown up where it lands. Soft and unoutlined, like colour wiped on by hand.
+export const mistFrag = noiseGLSL + `uniform vec3 uFoam,uPale;varying vec2 v;varying float a,s,vD;void main(){float d=length(v);if(d>1.||a<.004)discard;float n=vn(v*1.7+s*9.)*.6+vn(v*3.9+s*17.)*.4;float e=smoothstep(1.,.30,d+(n-.5)*.75);float k=(smoothstep(.04,.40,e)*.55+smoothstep(.45,.62,e)*.45)*a;
+  vec3 c=mix(uPale,uFoam,smoothstep(.10,.62,k)*smoothstep(-.7,.3,v.y+(n-.5)));gl_FragColor=vec4(c,k);}`;
+export const mistBlend = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor }; // what mist covers loses its ink line too
+export function makeMist(uniforms, n = 150) {
+  const q = new THREE.PlaneGeometry(2, 2), g = new THREE.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.attributes.position); g.instanceCount = n;
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, ...mistBlend, vertexShader: waveGLSL + `uniform float uFast;varying vec2 v;varying float a,s,vD;void main(){v=position.xy;float id=float(gl_InstanceID),kind=mod(id,3.),sp=11.,row=floor(id/3.);float key=floor(uPz/sp)-row+1.;s=fract(sin(key*12.9898+kind*4.1)*43758.5453);float z=(key+s)*sp;
+    float life=mix(2.1,1.5,step(1.5,kind)),t=fract(uT/life+s*7.+kind*.37),c=curlz(z),L=lipz(z),b=hz(z);vec3 p;float w;
+    if(kind<1.5){p=ring(L,z,0.);p.xy+=vec2(-uA*.62*t,b*(.34*t-.22*t*t));w=b*(.07+.22*t)*(.7+.6*s);a=.60*smoothstep(0.,.12,t)*(1.-t)*(.35+.65*smoothstep(.1,.7,c));}
+    else{float k=smoothstep(.62,1.05,c);p=vec3(uOx+uA*(.10+.30*s*t),b*(.02+.55*t-.42*t*t),z);w=b*(.13+.26*t)*(.8+.5*s);a=.80*k*smoothstep(0.,.10,t)*(1.-t);}
+    vD=uPz-z;float dc=distance(p,cameraPosition);a*=smoothstep(16.,46.,dc)*(1.-smoothstep(330.,560.,vD));vec4 e=viewMatrix*vec4(p,1.);float th=s*6.+t*.5;e.xy+=mat2(cos(th),sin(th),-sin(th),cos(th))*(v*vec2(1.25,.85))*w;gl_Position=projectionMatrix*e;if(a<.005)gl_Position=vec4(9.);}`, fragmentShader: mistFrag })); m.frustumCulled = false; m.renderOrder = 7; return m;
 }
 
 // zoom above 1 sets Fuji further off, straight ahead
@@ -381,7 +418,7 @@ export function makePost() {
       float c0=iz(v),l=iz(v-vec2(o.x,0)),r=iz(v+vec2(o.x,0)),u=iz(v+vec2(0,o.y)),d=iz(v-vec2(0,o.y));
       float lap=max(abs(l+r-2.*c0),abs(u+d-2.*c0))/max(max(max(l,r),max(u,d)),c0);
       float dist=1./max(max(l,r),max(u,d));
-      float ink=smoothstep(.05,.14,lap)*(1.-smoothstep(260.,620.,dist));
+      float ink=smoothstep(.05,.14,lap)*(1.-smoothstep(260.,620.,dist));ink*=smoothstep(.15,.95,min(texture2D(tC,v).a,min(min(texture2D(tC,v-vec2(o.x,0)).a,texture2D(tC,v+vec2(o.x,0)).a),min(texture2D(tC,v+vec2(0,o.y)).a,texture2D(tC,v-vec2(0,o.y)).a))));
       vec3 c=texture2D(tC,v).rgb;
       c.r=mix(c.r,texture2D(tC,v+uPx*.7*uK).r,.4);
       ink*=.72+.28*vn(v/uPx*.09);

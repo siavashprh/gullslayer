@@ -59,6 +59,9 @@ export function notePlace(b, out) {
   const S = G.S, r = left(b.n), d = b.n.hold && r < 0 ? Math.max(-15, r / (b.n.hold * beat.spb) * 14) : Math.max(-3, r * 21), lead = clamp((b.born - r) / .45, 0, 1), e = lead * lead * (3 - 2 * lead); out.copy(S.pos).add(b.n.at).addScaledVector(b.n.v, d); _p.copy(S.pos).add(b.from); return out.lerpVectors(_p, _o.copy(out), e);
 }
 const _p = V(), _o = V();
+// every hit is also a foothold: he pushes off it, and a clean one earns the harder move
+let mvN = 0; const FOOT = ['kickflip', 'step', 'vault', 'shove'];
+function foothold(q, side, gap, boss) { const whole = hero.a?.root?.some(x => x); let name = q === 2 && !boss ? FOOT[mvN++ % FOOT.length] : 'stomp'; if (whole && name !== 'kickflip') name = 'stomp'; if (gap < .33 && name !== 'stomp') name = 'kickflip'; hero.move(name, side || 1, clamp(gap * .92, .28, .60)); }
 export function phraseStep() {
   const S = G.S, p = S.ph; if (!p) return; if (S.mode !== 'air' || S.final === 'up') return endPhrase();
   if (p.hold) holdStep(p); if (!S.ph) return;
@@ -104,9 +107,9 @@ function answer(n, dir, q, word, note) {
   S.stop = [.015, .03, .055][q]; S.ts = Math.min(S.ts, [1, .9, .78][q]); S.shake = Math.max(S.shake, [.1, .22, .38][q]); S.punch = .16; if (q === 2) { S.flash = Math.max(S.flash, .1); fx.perfect(S.flow); }
   if (n.red) {
     S.stats.deflects++; S.seen.parry = 1; fx.parry(n.boss); hero.play('deflect'); parts.burst(at, 20, 28, .8, .4, 4, V(0, 3, -S.fz)); points(200 * worth, '', ''); if (n.boss) bossDeflect(q); else { kill(b, 'up', true); if (q === 2 && ++S.focus >= S.perk.heal) { S.focus = 0; heal(); } }
-  } else if (n.boss) { hero.play(S.B.st === 'stun' ? 'thrust' : dir, 0, .24); S.x += (at.x - S.x) * .2; bossCut(dir, q, word === 'Blocked'); }
+  } else if (n.boss) { hero.play(S.B.st === 'stun' ? 'thrust' : dir, 0, .24); S.x += (at.x - S.x) * .2; bossCut(dir, q, word === 'Blocked'); foothold(q, 1, gap, true); }
   else {
-    hero.play(dir, 0, .24, Math.sign(n.at.x)); S.x += (at.x - S.x) * .4; S.y += (at.y - 3 - S.y) * .3; strokes.add(at, dir, [5, 7, 10.5][q], -S.fz);
+    hero.play(dir, 0, .24, Math.sign(n.at.x)); foothold(q, Math.sign(n.at.x), gap); S.x += (at.x - S.x) * .4; S.y += (at.y - 3 - S.y) * .3; strokes.add(at, dir, [5, 7, 10.5][q], -S.fz);
     if (n.koi) { fx.hit(k, q); fx.sheathe && q === 2 && fx.perfect(S.flow); }
     else if (!q && b.type === 'armor' && b.hp > 1) { b.hp = 1; b.helm.visible = false; fx.clang(); release(n); points(40, '', ''); }
     else { const type = b.type; kill(b, dir, false, k, q); points({ gull: 100, armor: 260, bomber: 220, gold: 900 }[type] * worth, type === 'gold' ? 'Golden gull' : type === 'armor' && q ? 'Helmet splitter' : '', ''); if (type === 'gold') { S.stats.gold++; snap('gold'); S.arm = Math.min(S.armMax, S.arm + 2); heal(); } if (type === 'bomber') { S.vy = S.perk.blast > 1 ? 34 : 24; blast(at); } }

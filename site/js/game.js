@@ -2,9 +2,9 @@
 import { T, STAGES, KINDS, TIDES } from './config.js';
 import { G, V, clamp, damp, rnd, freshState } from './state.js';
 import { W, U, surf, skin, phiOfX, heightAt } from './wave.js';
-import { hero, parts, strokes, wake, birds, boss, kois, fish, whale, scene, post, view, resize, render, resetWaves, syncWaves, palette, cam, setDetail, detail, frameFor } from './world.js';
+import { hero, parts, strokes, wake, birds, boss, kois, gates, fish, whale, scene, post, view, resize, render, resetWaves, syncWaves, palette, cam, setDetail, detail, frameFor } from './world.js';
 import { readInput, clear, on, rumble } from './input.js';
-import { ride, fly, speed } from './physics.js';
+import { ride, fly, speed, surfaceY } from './physics.js';
 import { swordStep, moveBirds, threats, spawn } from './combat.js';
 import { beatStep, beatLock, phraseStep, beat, noteRings, nextNote } from './rhythm.js';
 import { bossStep, bandUniform, startBoss, bossThreat } from './boss.js';
@@ -16,15 +16,15 @@ import { opt, saveOpt, LEVEL } from './settings.js';
 import { makeBot } from './bot.js';
 import { inkStep } from './ink.js';
 import { takoStep, clearTako, startTako, takoThreats } from './tako.js';
-import { attach, debrisStep, clearDebris } from './destruct.js';
+import { attach, debrisStep, clearDebris, clearLensDebris } from './destruct.js';
 import { roomScene, roomStep, enterRoom } from './room.js';
 import { albumStep, albumClear } from './album.js';
 import * as snd from './audio.js';
 
-const $ = id => document.getElementById(id), _s = V();
+const $ = id => document.getElementById(id), _s = V(), HIPS = V(0, 1.75, 0);
 
 function reset() {
-  G.S = freshState(); W.t = 0; const lv = LEVEL[G.mode === 'play' ? opt.level : 'normal']; Object.assign(G.S, { spawn, hp: lv.hp, maxHp: lv.hp, gap: lv.gap, pts: lv.pts }); resetWaves(); palette(STAGES[0], 1); U.uStars.value = 0; const S = G.S; surf(S.phi, 0, S.pos); camReset(); wake.h.length = 0; hero.a = null;
+  G.S = freshState(); W.t = 0; const lv = LEVEL[G.mode === 'play' ? opt.level : 'normal']; Object.assign(G.S, { spawn, hp: lv.hp, maxHp: lv.hp, gap: lv.gap, pts: lv.pts }); resetWaves(); palette(STAGES[0], 1); U.uStars.value = 0; const S = G.S; surf(S.phi, 0, S.pos); camReset(); wake.h.length = 0; hero.a = hero.mv = null;
   for (const b of birds) { b.alive = false; b.g.visible = false; b.wait = rnd(0, 1.5); } boss.g.visible = false; clearProps(); clearTako(); clearDebris(); for (const k of kois) { k.alive = false; k.st = 'gone'; k.g.visible = false; } whale.visible = false; for (const f of fish.l) { f.on = false; f.g.visible = false; }
 }
 function tumble(dt) {
@@ -44,12 +44,12 @@ export function step(real) {
   stageStep(dt); if (S.mode === 'wave') ride(dt); else if (S.mode === 'air') fly(dt); else tumble(dt);
   S.real = real; inkStep(real); beatStep(real); S.punch -= real; phraseStep(); swordStep(real, dt); moveBirds(dt); moveProps(dt); bossStep(dt); takoStep(dt); debrisStep(dt); if (S.mode === 'air') S.pos.set(S.x, S.y, S.z);
 
-  if (S.mode === 'wave') { skin(S.phi, S.z, hero.g.position); hero.g.position.addScaledVector(S.normal, .16 + .42 * Math.sin(S.th) ** 2 * clamp(S.phi, 0, 1)); hero.rode = (hero.rode ?? 0) + (1 - (hero.rode ?? 0)) * Math.min(1, dt * 12); hero.g.position.lerpVectors(S.pos, hero.g.position.clone(), hero.rode); } else { hero.g.position.copy(S.pos); hero.rode = 0; } hero.update(S.sp ? real : dt, { mode: S.mode, crouch: G.I.jump, steer: S.mode === 'wave' ? S.steer : 0, comp: S.comp, load: S.mode === 'wave' ? S.load : 0, tuck: S.tuck, vy: S.vy, tube: S.inTube, stum: S.stum > 0, tumble: S.mode === 'wipe' ? S.wipeT : 0, next: nextNote() });
+  if (S.mode === 'wave') { skin(S.phi, S.z, hero.g.position); hero.g.position.addScaledVector(S.normal, .16 + .42 * Math.sin(S.th) ** 2 * clamp(S.phi, 0, 1)); hero.rode = (hero.rode ?? 0) + (1 - (hero.rode ?? 0)) * Math.min(1, dt * 12); hero.g.position.lerpVectors(S.pos, hero.g.position.clone(), hero.rode); } else { hero.g.position.copy(S.pos); if (S.mode === 'air') hero.g.position.add(_s.copy(HIPS).applyQuaternion(S.q)).sub(_s.copy(HIPS).applyQuaternion(hero.g.quaternion)); /* spins and flips turn about the hips, not the feet */ hero.rode = 0; } hero.update(S.sp ? real : dt, { mode: S.mode, crouch: G.I.jump, steer: S.mode === 'wave' ? S.steer : 0, turn: S.mode === 'wave' && S.stum <= 0 ? G.I.x : 0, spinV: S.spinV, flipV: S.flipV, vx: S.vx, near: S.mode === 'air' && S.vy < 0 && S.final !== 'up' ? clamp(1 - (S.y - surfaceY(S.x, S.z, S.transfer ? W.left : W.cur)) / Math.max(8, -S.vy * .42), 0, 1) : 0, comp: S.comp, load: S.mode === 'wave' ? S.load : 0, tuck: S.tuck, vy: S.vy, tube: S.inTube, stum: S.stum > 0, tumble: S.mode === 'wipe' ? S.wipeT : 0, next: nextNote() });
   hero.after(dt, hero.g.position.clone()); hero.g.visible = !(S.safe > 0 && S.time > 2 && S.mode !== 'wipe' && Math.floor(S.time * 14) % 2);
-  if (Math.abs(S.wakeZ - S.z) > 1.1) { S.wakeZ = S.z; const p = hero.g.position.clone().addScaledVector(S.normal, .42).add(V(0, 0, 2)), w = 1.5 + Math.min(1.6, Math.abs(S.slip) * .07); wake.push(p.clone().addScaledVector(S.tan, w), p.clone().addScaledVector(S.tan, -w), S.mode === 'wave'); }
+  if (Math.abs(S.wakeZ - S.z) > 1.1) { S.wakeZ = S.z; wake.push(S.phi, S.z + 1.2, 1.15 + Math.min(1.5, Math.abs(S.slip) * .07), S.mode === 'wave', W.cur); } wake.update(dt);
   parts.update(dt); strokes.update(real, cam);
 
-  const climb = S.mode === 'air' || S.phi > .8 && S.vs > 0; S.open = damp(S.open, climb ? 1 : 0, climb ? 6 : 1.3, dt); W.cur.open = S.open; syncWaves(); bandUniform(); U.uPz.value = S.z; U.uT.value = S.time;
+  const climb = S.mode === 'air' || S.phi > .8 && S.vs > 0; S.open = damp(S.open, climb ? 1 : 0, climb ? 6 : 1.3, dt); W.cur.open = S.open; const rf = S.mode === 'wave' ? .42 + .85 * clamp((S.phi - .12) / .38, 0, 1) : .42; for (const k of ['left', 'right', 'l2']) if (W[k]) W[k].roof = 9; W.cur.roof = damp(Math.min(W.cur.roof ?? rf, 1.3), rf, rf < (W.cur.roof ?? rf) ? 7 : 2.5, dt); syncWaves(); bandUniform(); U.uPz.value = S.z; U.uT.value = S.time;
   if (S.final === 'up') U.uStars.value = Math.min(1, U.uStars.value + dt * .4);
   if (S.stage === 1 || S.stage === 3 && !S.final) { S.boltT -= dt; if (S.boltT < 0) { S.boltT = rnd(4, 9); U.uBolt.value = 1; U.uSeed.value = Math.random(); } } U.uBolt.value = Math.max(0, U.uBolt.value - real * 2.6);
   camStep(real, dt);
@@ -86,7 +86,7 @@ let last = performance.now();
 let fN = 0, fT = 0; const fps = raw => { $('fps').hidden = !opt.fps; fN++; fT += raw; if (fT > .5) { $('fps').textContent = Math.round(fN / fT) + ' fps'; fN = fT = 0; } };
 // the wardrobe is its own quiet place: nothing of the game runs behind it
 // nothing alive gets to fill the screen either
-const clearLens = () => { for (const l of [birds, kois]) for (const b of l) if (b.alive) b.g.visible = b.p.distanceTo(cam.position) > (l === kois ? 13 : 6); };
+const clearLens = () => { for (const l of [birds, kois]) for (const b of l) if (b.alive) b.g.visible = b.p.distanceTo(cam.position) > (l === kois ? 13 : 6); for (const o of gates) if (o.on) o.g.visible = o.z < cam.position.z - 9; clearLensDebris(cam.position); };
 let inRoom = false;
 // Auto detail: fewer pixels while the machine is struggling, and the full picture back once it isn't.
 let win = [], calmT = 0, raised = -1e6, wait = 5, best = 0;
